@@ -7,5 +7,5 @@
 ///  - Live ..................... the Railway address, once deployed
 const apiBaseUrl = String.fromEnvironment(
   'API_URL',
-  defaultValue: 'http://localhost:8000',
+    defaultValue: 'https://tender-agent.manzd.com',
 );
