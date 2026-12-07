@@ -6,6 +6,11 @@ class AppColors {
   static const blue = Color(0xFF2563EB);
   static const page = Color(0xFFF4F6FB);
   static const ink = Color(0xFF111A2E);
+
+  // Added for the translation/auth screens
+  static const muted = Color(0xFF6B7280); // secondary text, hints, labels
+  static const line = Color(0xFFE2E8F0);  // borders and dividers
+  static const soft = Color(0xFFEEF2FF);  // light tinted background (fields, chips)
 }
 
 ThemeData buildTheme() {
