@@ -195,3 +195,7 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Held back: 2.6.x needs a native build step that fails while the Flutter folder has a space in its path.
+dependency_overrides:
+  shared_preferences_foundation: 2.5.6
