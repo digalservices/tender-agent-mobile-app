@@ -4,8 +4,8 @@
 ///  - Chrome on this PC ........ http://localhost:8000 (default)
 ///  - Android emulator ......... http://10.0.2.2:8000
 ///  - Real phone on your WiFi .. http://YOUR-PC-WIFI-ADDRESS:8000
-///  - Live ..................... the Railway address, once deployed
+///  - Live ..................... https://test-tender-agent.manzd.com (the web app's server; the default)
 const apiBaseUrl = String.fromEnvironment(
   'API_URL',
-    defaultValue: 'https://tender-agent.manzd.com',
+    defaultValue: 'https://test-tender-agent.manzd.com',
 );

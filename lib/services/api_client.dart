@@ -192,6 +192,26 @@ class ApiClient {
     return '${res['token']}';
   }
 
+  /// Does this number already have an account? (No SMS is sent.) Returns the number as the server shows it
+  /// ("+91 98765 43210") and whether it is a returning number (then the company name is not needed again).
+  Future<({String phone, bool returning})> checkPhone(String phone) async {
+    final res = await _json('POST', '/api/phone/check', {
+      'phone': phone,
+    }, auth: false);
+    return (phone: '${res['phone'] ?? phone}', returning: res['returning'] == true);
+  }
+
+  /// Signs in after Firebase has confirmed the number on the phone: [proof] is Firebase's ID token. The first time a
+  /// number signs in its account is made (with this company name). Returns the Firebase custom token to sign in with.
+  Future<String> verifyPhone(String phone, String proof, String company) async {
+    final res = await _json('POST', '/api/phone/verify', {
+      'phone': phone,
+      'id_token': proof,
+      'company_name': company,
+    }, auth: false, timeout: const Duration(seconds: 90));
+    return '${res['token']}';
+  }
+
   Future<BidCheckStatus> bidCheck() async =>
       BidCheckStatus.fromJson(await _send('GET', '/api/bid-check'));
 

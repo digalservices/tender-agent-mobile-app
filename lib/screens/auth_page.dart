@@ -1,22 +1,35 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
+import '../l10n/l10n.dart';
 import '../services/auth_service.dart';
+import '../services/phone_otp.dart';
 import '../strings.dart';
 import '../theme.dart';
+import '../widgets/language_picker.dart';
 
 /// The first page for a signed-out visitor: short intro, then one card with Email / Mobile sign-in.
-/// "Create a company account" opens the sign-up wizard (page 2). English and Hindi.
+/// "Create a company account" opens the sign-up wizard (page 2). English and Hindi (the app's language, picked on the
+/// language page the first time and saved; the EN | हिं switch at the top changes it).
+// Colours of the bubble look (soft blue page, orange language switch).
+const _orange = Color(0xFFF4A259);
+const _fieldLine = Color(0xFFC9DDF3);
+const _tabBg = Color(0xFFE6F0FC);
+
 class AuthPage extends StatefulWidget {
   const AuthPage({
     super.key,
     required this.auth,
     required this.onSignUp,
     this.api,
+    this.phoneOtp,
   });
   final AuthService auth;
   final VoidCallback onSignUp;
   final ApiClient? api;
+
+  /// Sends and checks the OTP (Firebase Phone Authentication); tests pass their own.
+  final PhoneOtp? phoneOtp;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -24,13 +37,14 @@ class AuthPage extends StatefulWidget {
 
 class _AuthPageState extends State<AuthPage> {
   late final ApiClient _api = widget.api ?? ApiClient();
+  late final PhoneOtp _sms = widget.phoneOtp ?? PhoneOtp();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   final _company = TextEditingController();
 
-  bool _mobile = false; // false = Email tab, true = Mobile tab
+  bool _mobile = true; // true = Mobile OTP tab (first), false = Email tab
   bool _hide = true;
   String? _busyKey; // 'sending', 'checking' or 'login' while something runs
   String? _error;
@@ -95,15 +109,19 @@ class _AuthPageState extends State<AuthPage> {
       _error = null;
     });
     try {
-      final sent = await _api.requestOtp(_phone.text.trim());
+      // The server only says whether the number is new (no SMS); Firebase itself texts the OTP, as on the website.
+      final info = await _api.checkPhone(_phone.text.trim());
+      await _sms.send(info.phone.replaceAll(' ', ''));
       if (!mounted) return;
       setState(() {
-        _sentTo = sent.phone;
-        _returning = sent.returning;
+        _sentTo = info.phone;
+        _returning = info.returning;
         _busyKey = null;
       });
     } on ApiException catch (e) {
       _fail(e.message);
+    } on PhoneOtpException catch (e) {
+      _fail(t(e.key));
     }
   }
 
@@ -120,12 +138,11 @@ class _AuthPageState extends State<AuthPage> {
       _error = null;
     });
     try {
-      final token = await _api.verifyOtp(
-        _phone.text.trim(),
-        _otp.text.trim(),
-        _company.text.trim(),
-      );
+      final proof = await _sms.verify(_otp.text.trim()); // Firebase checks the code
+      final token = await _api.verifyPhone(_sentTo!, proof, _company.text.trim());
       await widget.auth.signInWithToken(token);
+    } on PhoneOtpException catch (e) {
+      _fail(t(e.key));
     } on ApiException catch (e) {
       _fail(e.message);
     } on AuthException catch (e) {
@@ -146,15 +163,31 @@ class _AuthPageState extends State<AuthPage> {
     ),
   );
 
+  OutlineInputBorder _border(Color c, [double w = 1]) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(18),
+    borderSide: BorderSide(color: c, width: w),
+  );
+
   InputDecoration _deco(String hint, {Widget? suffix}) => InputDecoration(
     hintText: hint,
+    hintStyle: const TextStyle(fontSize: 15, color: Color(0xFF55627A)),
     isDense: true,
     suffixIcon: suffix,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    filled: true,
+    fillColor: Colors.white,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+    border: _border(_fieldLine),
+    enabledBorder: _border(_fieldLine),
+    focusedBorder: _border(AppColors.blue, 1.5),
   );
 
   Widget _primary(String label, VoidCallback onPressed) => FilledButton(
     onPressed: _busy ? null : onPressed,
+    style: FilledButton.styleFrom(
+      minimumSize: const Size.fromHeight(52),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    ),
     child: _busy
         ? Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -176,84 +209,43 @@ class _AuthPageState extends State<AuthPage> {
         : Text(label),
   );
 
-  Widget _langToggle(String current) {
-    Widget item(String code, String label) {
-      final on = current == code;
-      return InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => setState(() {
-          AppLang.code.value = code;
-          _error = null;
-        }),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: on ? AppColors.ink : Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: on ? Colors.white : AppColors.muted,
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [item('en', 'English'), item('hi', 'हिन्दी')],
-      ),
-    );
-  }
-
   Widget _tabs() {
     Widget tab(String label, bool selected, VoidCallback onTap) => Expanded(
       child: GestureDetector(
         onTap: _busy ? null : onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          height: 40,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-            border: Border.all(
-              color: selected ? AppColors.line : Colors.transparent,
-            ),
+            color: selected ? AppColors.blue : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             label,
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: selected ? AppColors.ink : AppColors.muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : const Color(0xFF3F5575),
             ),
           ),
         ),
       ),
     );
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppColors.soft,
-        borderRadius: BorderRadius.circular(12),
+        color: _tabBg,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
-          tab(t('tabEmail'), !_mobile, () => setState(() {
-            _mobile = false;
-            _error = null;
-          })),
           tab(t('tabMobile'), _mobile, () => setState(() {
             _mobile = true;
+            _error = null;
+          })),
+          tab(t('tabEmail'), !_mobile, () => setState(() {
+            _mobile = false;
             _error = null;
           })),
         ],
@@ -261,24 +253,35 @@ class _AuthPageState extends State<AuthPage> {
     );
   }
 
-  Widget _step(int n, String text) => Expanded(
+  Widget _step(int n, String text, double k) => Expanded(
     child: Column(
       children: [
         Container(
-          width: 24,
-          height: 24,
+          width: 28,
+          height: 28,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
+          decoration: const BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.line),
+            color: Color(0xFFDCE9FB),
           ),
-          child: Text('$n', style: const TextStyle(fontSize: 12)),
+          child: Text(
+            '$n',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: AppColors.blue,
+            ),
+          ),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: 7 * k),
         Text(
           text,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+          style: TextStyle(
+            fontSize: 11.5 * k,
+            height: 1.31,
+            color: AppColors.ink,
+          ),
         ),
       ],
     ),
@@ -291,7 +294,8 @@ class _AuthPageState extends State<AuthPage> {
       enabled: !_busy,
       keyboardType: TextInputType.emailAddress,
       autofillHints: const [AutofillHints.email],
-      decoration: _deco('you@company.com'),
+      style: const TextStyle(fontSize: 15),
+            decoration: _deco('you@company.com'),
     ),
     _label(t('password')),
     TextField(
@@ -300,7 +304,8 @@ class _AuthPageState extends State<AuthPage> {
       obscureText: _hide,
       autofillHints: const [AutofillHints.password],
       onSubmitted: (_) => _logIn(),
-      decoration: _deco(
+      style: const TextStyle(fontSize: 15),
+            decoration: _deco(
         '',
         suffix: IconButton(
           icon: Icon(
@@ -326,7 +331,7 @@ class _AuthPageState extends State<AuthPage> {
   ];
 
   List<Widget> _mobileForm() => [
-    _label(t('mobileNumber')),
+    const SizedBox(height: 12),
     Row(
       children: [
         Expanded(
@@ -334,21 +339,47 @@ class _AuthPageState extends State<AuthPage> {
             controller: _phone,
             enabled: !_busy,
             keyboardType: TextInputType.phone,
+            style: const TextStyle(fontSize: 15),
             decoration: _deco('+91 98765 43210'),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 10),
         OutlinedButton(
           onPressed: _busy ? null : _sendOtp,
           style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 48),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            minimumSize: const Size(0, 46),
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            foregroundColor: AppColors.blue,
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: AppColors.blue, width: 1.5),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            textStyle: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
-          child: Text(_sentTo == null ? t('sendOtp') : t('resendOtp')),
+          child: _busyKey == 'sending'
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(t('sending')),
+                  ],
+                )
+              : Text(_sentTo == null ? t('sendOtp') : t('resendOtp')),
         ),
       ],
     ),
-    if (_sentTo != null)
+    // The code box, company name and Continue come only after "Send OTP" (as on the website).
+    // The company name is asked only for a new number; a returning user just enters the code.
+    if (_sentTo != null) ...[
       Padding(
         padding: const EdgeInsets.only(top: 6),
         child: Text(
@@ -356,39 +387,39 @@ class _AuthPageState extends State<AuthPage> {
           style: const TextStyle(fontSize: 12, color: AppColors.muted),
         ),
       ),
-    _label(t('otp')),
-    TextField(
-      controller: _otp,
-      enabled: !_busy,
-      keyboardType: TextInputType.number,
-      maxLength: 6,
-      decoration: _deco(t('otpHint')).copyWith(counterText: ''),
-    ),
-    if (_sentTo != null && _returning)
-      Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Text(
-          t('welcomeBack'),
-          style: const TextStyle(fontSize: 13, color: AppColors.muted),
-        ),
-      )
-    else ...[
-      _label(t('company')),
+      const SizedBox(height: 10),
       TextField(
-        controller: _company,
+        controller: _otp,
         enabled: !_busy,
-        textCapitalization: TextCapitalization.words,
-        decoration: _deco(t('companyHint')),
+        keyboardType: TextInputType.number,
+        maxLength: 6,
+        style: const TextStyle(fontSize: 15),
+        decoration: _deco(t('otpHint')).copyWith(counterText: ''),
       ),
+      if (_returning)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(
+            t('welcomeBack'),
+            style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+        )
+      else ...[
+        const SizedBox(height: 10),
+        TextField(
+          controller: _company,
+          enabled: !_busy,
+          textCapitalization: TextCapitalization.words,
+          style: const TextStyle(fontSize: 15),
+          decoration: _deco(t('companyField')),
+        ),
+      ],
     ],
-    const SizedBox(height: 10),
-    Text(
-      t('freePlan'),
-      style: const TextStyle(fontSize: 12, color: AppColors.muted),
-    ),
     ..._errorLine(),
-    const SizedBox(height: 14),
-    _primary(t('continue'), _continue),
+    if (_sentTo != null) ...[
+      const SizedBox(height: 12),
+      _primary(t('continue'), _continue),
+    ],
   ];
 
   List<Widget> _errorLine() => [
@@ -407,143 +438,233 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<String>(
-      valueListenable: AppLang.code,
-      builder: (context, lang, _) => Scaffold(
-        backgroundColor: Colors.white,
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.ink,
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                          child: const Text(
-                            'T',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 17,
+    final headline = t('headline');
+    // The page is made for the whole screen, so the keyboard opening must not make it smaller: the height is the
+    // screen's, and with the keyboard open the page can be moved up instead.
+    final screen = MediaQuery.of(context);
+    final fullHeight = screen.size.height - screen.padding.top - screen.padding.bottom;
+    // Roughly how tall the page is (in logical pixels) before and after the OTP is sent; on a short screen the
+    // texts and gaps are made a little smaller (k) so the page fits without being scaled down as a whole.
+    final needed = _mobile
+        ? (_sentTo == null ? 640.0 : (_returning ? 700.0 : 790.0))
+        : 700.0;
+    final k = (fullHeight / needed).clamp(0.8, 1.0).toDouble();
+    return ValueListenableBuilder<AppLang?>(
+      valueListenable: Lang.notifier,   // (the page is drawn again when the language is changed, here or anywhere)
+      builder: (context, chosen, child) => Scaffold(
+        backgroundColor: Colors.transparent,
+        body: BubbleBackground(
+          child: SafeArea(
+            // One screen, no scrolling: the content is made smaller if the phone is small. (Only when the
+            // keyboard is open the page can be moved up, so the field being typed in stays visible.)
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final pageHeight = screen.viewInsets.bottom > 0
+                    ? fullHeight
+                    : box.maxHeight;
+                final contentWidth = (box.maxWidth - 48).clamp(0.0, 440.0);
+                return SingleChildScrollView(
+                  child: SizedBox(
+                    width: box.maxWidth,
+                    height: pageHeight,
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          child: SizedBox(
+                            width: contentWidth,
+                            child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Tender Mitra',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 20.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.navy,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Text(
-                          'Tender Agent',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const Spacer(),
-                        _langToggle(lang),
-                      ],
-                    ),
-                    const SizedBox(height: 28),
-                    Text(
-                      t('badge'),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.muted,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      t('headline'),
-                      style: const TextStyle(
-                        fontSize: 28,
-                        height: 1.2,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.4,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      t('sub'),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _step(1, t('step1')),
-                        _step(2, t('step2')),
-                        _step(3, t('step3')),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.line),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _tabs(),
-                          ...(_mobile ? _mobileForm() : _emailForm()),
+                          const SizedBox(width: 10),
+                          const _LangSwitch(),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          t('newHere'),
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: AppColors.muted,
+                      SizedBox(height: 15 * k),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 17,
+                            vertical: 10,
                           ),
-                        ),
-                        TextButton(
-                          onPressed: _busy ? null : widget.onSignUp,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                          ),
                           child: Text(
-                            t('create'),
+                            t('badge').toUpperCase(),
                             style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.ink,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.5,
+                              color: AppColors.blue,
                             ),
                           ),
                         ),
-                      ],
-                    ),
-                    Center(
-                      child: Text(
-                        t('privacy'),
-                        style: const TextStyle(
-                          fontSize: 12,
+                      ),
+                      SizedBox(height: 9 * k),
+                      Text(
+                        headline.endsWith('.') || headline.endsWith('।')
+                            ? headline
+                            : '$headline.',
+                        style: TextStyle(
+                          fontSize: 31.5 * k,
+                          height: 1.11,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.navy,
+                        ),
+                      ),
+                      SizedBox(height: 8 * k),
+                      Text(
+                        t('sub'),
+                        style: TextStyle(
+                          fontSize: 14 * k,
+                          height: 1.4,
                           color: AppColors.muted,
                         ),
                       ),
+                      SizedBox(height: 13 * k),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _step(1, t('step1'), k),
+                          _step(2, t('step2'), k),
+                          _step(3, t('step3'), k),
+                        ],
+                      ),
+                      SizedBox(height: 13 * k),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xF7FFFFFF),
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(color: const Color(0xFFDCE9FB)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _tabs(),
+                            ...(_mobile ? _mobileForm() : _emailForm()),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            t('newUser'),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _busy ? null : widget.onSignUp,
+                            child: Text(
+                              t('registerCompany'),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.blue,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Center(
+                        child: Text(
+                          t('privacy'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-              ),
+                  ),
+                );
+              },
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The "EN | हिं" switch of this page: orange for the chosen language, soft white for the other.
+class _LangSwitch extends StatelessWidget {
+  const _LangSwitch();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<AppLang?>(
+      valueListenable: Lang.notifier,
+      builder: (context, chosen, child) {
+        final current = chosen ?? AppLang.en;
+        return Container(
+          decoration: BoxDecoration(
+            color: const Color(0x99FFFFFF),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xCCFFFFFF)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final l in AppLang.values)
+                InkWell(
+                  key: ValueKey('toggle-${l.code}'),
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: () => Lang.set(l),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: l == current ? _orange : null,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Text(
+                      l == AppLang.en ? 'EN' : 'हिं',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: l == current
+                            ? Colors.white
+                            : const Color(0xFF3F5575),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

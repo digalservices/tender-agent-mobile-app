@@ -3,15 +3,15 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
 import 'firebase_options.dart';
+import 'l10n/l10n.dart';
+import 'screens/auth_page.dart';
 import 'screens/bid_check_screen.dart';
 import 'screens/home_shell.dart';
-import 'screens/landing_screen.dart';
-import 'screens/login_screen.dart';
-import 'screens/mobile_signin_screen.dart';
 import 'screens/pending_screen.dart';
 import 'screens/signup_screen.dart';
 import 'services/auth_service.dart';
 import 'theme.dart';
+import 'widgets/language_picker.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +40,7 @@ Future<void> main() async {
     );
     return;
   }
+  await Lang.load();   // the language picked last time (none the first time: the language page is shown)
   runApp(const TenderMitraApp());
 }
 
@@ -57,8 +58,6 @@ class TenderMitraApp extends StatelessWidget {
   }
 }
 
-enum _Entry { landing, mobile, company }
-
 /// Logged out -> login. Logged in -> check the account status the web app stores, then the app.
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
@@ -73,9 +72,6 @@ class _AuthGateState extends State<AuthGate> {
   String? _statusUid;
 
   bool _signingUp = false;
-
-  /// Which screen a signed-out visitor sees: the first page, the mobile sign-in, or the email log-in.
-  _Entry _entry = _Entry.landing;
 
   Future<AccountStatus> _loadStatus(String uid) async =>
       _auth.statusOf(await _auth.company(uid));
@@ -130,23 +126,17 @@ class _AuthGateState extends State<AuthGate> {
         if (user == null) {
           _status = null;
           _statusUid = null;
-          return switch (_entry) {
-            _Entry.landing => LandingScreen(
-              onStart: () => setState(() => _entry = _Entry.mobile),
-            ),
-            _Entry.mobile => MobileSignInScreen(
-              signIn: _auth.signInWithToken,
-              onBack: () => setState(() => _entry = _Entry.landing),
-              onCompanyDetails: () => setState(() => _entry = _Entry.company),
-            ),
-            _Entry.company => LoginScreen(
-              auth: _auth,
-              onSignUp: () => setState(() => _signingUp = true),
-              onBack: () => setState(() => _entry = _Entry.mobile),
-            ),
-          };
+          // A signed-out visitor: the language page the first time (the choice is saved), then the sign-in page.
+          return ValueListenableBuilder<AppLang?>(
+            valueListenable: Lang.notifier,
+            builder: (context, chosen, child) => Lang.chosen
+                ? AuthPage(
+                    auth: _auth,
+                    onSignUp: () => setState(() => _signingUp = true),
+                  )
+                : const LanguageSelectScreen(),
+          );
         }
-        _entry = _Entry.landing; // after a sign-out the first page comes back
         if (_statusUid != user.uid) {
           _statusUid = user.uid;
           _status = _loadStatus(user.uid);
