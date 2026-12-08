@@ -10,6 +10,8 @@ import '../services/api_client.dart';
 import '../theme.dart';
 import '../widgets/bid_report_view.dart';
 import 'landing_screen.dart';
+import '../l10n/l10n.dart';
+import '../widgets/language_picker.dart';
 
 /// Kinds of file a tender or a bid can come in (the same list the website accepts).
 const bidFileTypes = [
@@ -81,14 +83,14 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
         allowedExtensions: bidFileTypes,
       );
     } catch (e) {
-      setState(() => _error = 'Could not open the file picker: $e');
+      setState(() => _error = tr('Could not open the file picker: {e}', {'e': e}));
       return;
     }
     if (picked.isEmpty) return;
     setState(() => _error = null);
     try {
       for (final f in picked) {
-        setState(() => _busy = 'Uploading ${f.name}...');
+        setState(() => _busy = tr('Uploading {name}...', {'name': f.name}));
         await _api.addBidCheckFile(kind, f.name, await f.readAsBytes());
       }
       await _refresh();
@@ -163,7 +165,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
 
   Widget _title(String text) => Padding(
     padding: const EdgeInsets.only(top: 10, bottom: 6),
-    child: Text(
+    child: TrText(
       text,
       style: const TextStyle(
         color: BidColors.navy,
@@ -187,14 +189,14 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
+                child: TrText(
                   names.join('\n'),
                   key: ValueKey('$kind-files'),
                   style: const TextStyle(fontSize: 13, color: BidColors.navy),
                 ),
               ),
               IconButton(
-                tooltip: 'Remove these files',
+                tooltip: tr('Remove these files'),
                 visualDensity: VisualDensity.compact,
                 onPressed: _busy == null ? () => _clearFiles(kind) : null,
                 icon: const Icon(Icons.close, size: 18),
@@ -207,7 +209,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
     key: ValueKey('pick-$kind'),
     onPressed: _busy == null ? () => _pick(kind) : null,
     icon: const Icon(Icons.upload_file),
-    label: Text(label),
+    label: TrText(label),
     style: OutlinedButton.styleFrom(
       foregroundColor: BidColors.navy,
       minimumSize: Size.fromHeight(52 * _k),
@@ -229,10 +231,10 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
                 _error = null;
               }),
               icon: const Icon(Icons.arrow_back, size: 18, color: BidColors.brown),
-              label: const Text('Back', style: TextStyle(color: BidColors.brown)),
+              label: const TrText('Back', style: TextStyle(color: BidColors.brown)),
             ),
           const Spacer(),
-          Text('Step $step of 2', style: const TextStyle(color: BidColors.muted)),
+          TrText('Step {n} of 2', args: {'n': step}, style: const TextStyle(color: BidColors.muted)),
         ],
       ),
       ClipRRect(
@@ -245,7 +247,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
         ),
       ),
       SizedBox(height: 14 * _k),
-      Text(
+      TrText(
         heading,
         style: const TextStyle(
           color: BidColors.navy,
@@ -255,7 +257,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
         ),
       ),
       SizedBox(height: 6 * _k),
-      Text(sub, style: const TextStyle(color: BidColors.muted, fontSize: 15)),
+      TrText(sub, style: const TextStyle(color: BidColors.muted, fontSize: 15)),
     ],
   );
 
@@ -263,7 +265,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
       ? const SizedBox.shrink()
       : Padding(
           padding: const EdgeInsets.only(top: 12),
-          child: Text(
+          child: TrText(
             _error!,
             key: const ValueKey('bid-error'),
             style: const TextStyle(
@@ -288,7 +290,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            const TrText(
               'Option A · Enter tender ID',
               style: TextStyle(fontWeight: FontWeight.w700, color: BidColors.navy),
             ),
@@ -296,9 +298,9 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
             DropdownButtonFormField<String>(
               isExpanded: true,
               initialValue: _portal,
-              decoration: const InputDecoration(labelText: 'Portal', isDense: true),
+              decoration: InputDecoration(labelText: tr('Portal'), isDense: true),
               items: [
-                for (final p in _portals) DropdownMenuItem(value: p, child: Text(p)),
+                for (final p in _portals) DropdownMenuItem(value: p, child: TrText(p)),
               ],
               onChanged: (v) => setState(() => _portal = v ?? _portal),
             ),
@@ -306,10 +308,10 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
             TextField(
               key: const ValueKey('tender-id'),
               controller: _tenderId,
-              decoration: const InputDecoration(labelText: 'Tender ID', isDense: true),
+              decoration: InputDecoration(labelText: tr('Tender ID'), isDense: true),
             ),
             SizedBox(height: 8 * _k),
-            const Text(
+            const TrText(
               'We fetch the NIT and every corrigendum.',
               style: TextStyle(color: BidColors.muted, fontSize: 12.5),
             ),
@@ -318,16 +320,16 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
       ),
       const Padding(
         padding: EdgeInsets.symmetric(vertical: 10),
-        child: Center(child: Text('or', style: TextStyle(color: BidColors.muted))),
+        child: Center(child: TrText('or', style: TextStyle(color: BidColors.muted))),
       ),
-      const Text(
+      const TrText(
         'Option B · Upload tender PDF',
         style: TextStyle(fontWeight: FontWeight.w700, color: BidColors.navy),
       ),
       SizedBox(height: 8 * _k),
       _uploadButton('tender', 'Upload tender files'),
       SizedBox(height: 4 * _k),
-      const Text('NIT, ATC and corrigenda', style: TextStyle(color: BidColors.muted, fontSize: 12.5)),
+      const TrText('NIT, ATC and corrigenda', style: TextStyle(color: BidColors.muted, fontSize: 12.5)),
       _fileList(s.tenderFiles, 'tender'),
       _errorText(),
       SizedBox(height: 16 * _k),
@@ -338,7 +340,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
           minimumSize: Size.fromHeight(52 * _k),
         ),
         onPressed: _busy == null ? _next : null,
-        child: const Text('Next: upload my bid', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        child: const TrText('Next: upload my bid', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
       ),
     ],
   );
@@ -363,9 +365,16 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Tender added', style: TextStyle(fontWeight: FontWeight.w700, color: BidColors.navy)),
-                  Text(
-                    '${s.tenderFiles.length} file(s) · ${s.tenderFiles.take(2).join(', ')}${s.tenderFiles.length > 2 ? ' + ${s.tenderFiles.length - 2} more' : ''}',
+                  const TrText('Tender added', style: TextStyle(fontWeight: FontWeight.w700, color: BidColors.navy)),
+                  TrText(
+                    '{count} file(s) · {names}{more}',
+                    args: {
+                      'count': s.tenderFiles.length,
+                      'names': s.tenderFiles.take(2).join(', '),
+                      'more': s.tenderFiles.length > 2
+                          ? tr(' + {n} more', {'n': s.tenderFiles.length - 2})
+                          : '',
+                    },
                     style: const TextStyle(color: BidColors.muted, fontSize: 12.5),
                   ),
                 ],
@@ -377,7 +386,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
       _title('Upload bid files'),
       _uploadButton('bid', 'Upload bid files'),
       SizedBox(height: 4 * _k),
-      const Text('PDF, scanned copies are fine', style: TextStyle(color: BidColors.muted, fontSize: 12.5)),
+      const TrText('PDF, scanned copies are fine', style: TextStyle(color: BidColors.muted, fontSize: 12.5)),
       _fileList(s.bidFiles, 'bid'),
       SizedBox(height: 14 * _k),
       Container(
@@ -394,12 +403,12 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
                 Icon(Icons.lock_outline, color: BidColors.orange, size: 18),
                 SizedBox(width: 8),
                 Expanded(
-                  child: Text('Your documents stay private', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  child: TrText('Your documents stay private', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                 ),
               ],
             ),
             SizedBox(height: 6),
-            Text(
+            TrText(
               'Technical bid only. Never upload your price bid. Files are deleted after the check.',
               style: TextStyle(color: BidColors.soft, fontSize: 13.5, height: 1.4),
             ),
@@ -416,7 +425,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
           minimumSize: Size.fromHeight(52 * _k),
         ),
         onPressed: _busy == null ? _check : null,
-        child: const Text('Check my bid', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        child: const TrText('Check my bid', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
       ),
     ],
   );
@@ -426,13 +435,18 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
+        TrText(
           'Analysing your bid...',
           style: const TextStyle(color: BidColors.navy, fontSize: 24, fontWeight: FontWeight.w800),
         ),
         SizedBox(height: 8 * _k),
-        Text(
-          'Step ${s.stage} of 3 · ${s.stageWord} · ${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
+        TrText(
+          'Step {stage} of 3 · {word} · {time}',
+              args: {
+                'stage': s.stage,
+                'word': tr(s.stageWord),
+                'time': '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
+              },
           key: const ValueKey('progress-line'),
           style: const TextStyle(color: BidColors.muted, fontSize: 15),
         ),
@@ -447,10 +461,10 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
         for (final line in s.steps)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Text(line, style: const TextStyle(color: BidColors.muted, fontSize: 13)),
+            child: TrText(line, style: const TextStyle(color: BidColors.muted, fontSize: 13)),
           ),
         SizedBox(height: 10 * _k),
-        const Text(
+        const TrText(
           'This takes a couple of minutes. You can close the app - the check keeps running and the result will be here when you come back.',
           style: TextStyle(color: BidColors.muted, fontSize: 13),
         ),
@@ -480,7 +494,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                TrText(
                   _loadError!,
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white),
@@ -488,7 +502,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
                 SizedBox(height: 12 * _k),
                 FilledButton(
                   onPressed: _refresh,
-                  child: const Text('Try again'),
+                  child: const TrText('Try again'),
                 ),
               ],
             ),
@@ -512,18 +526,18 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            const TrText(
               'The check could not finish',
               style: TextStyle(color: BidColors.navy, fontSize: 22, fontWeight: FontWeight.w800),
             ),
             SizedBox(height: 10 * _k),
-            Text(s.error, key: const ValueKey('check-error'), style: const TextStyle(color: Color(0xFFB3261E))),
+            TrText(s.error, key: const ValueKey('check-error'), style: const TextStyle(color: Color(0xFFB3261E))),
             SizedBox(height: 16 * _k),
             FilledButton(
               key: const ValueKey('try-again'),
               style: FilledButton.styleFrom(backgroundColor: BidColors.navy),
               onPressed: _again,
-              child: const Text('Try again'),
+              child: const TrText('Try again'),
             ),
           ],
         ),
@@ -559,17 +573,18 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
               child: Row(
                 children: [
                   const Flexible(
-                    child: Text(
+                    child: TrText(
                       'Tender Agent',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
                     ),
                   ),
                   const Spacer(),
+                  const LanguageToggle(),
                   TextButton(
                     key: const ValueKey('sign-out'),
                     onPressed: widget.onSignOut,
-                    child: const Text('Sign out', style: TextStyle(color: BidColors.orange)),
+                    child: const TrText('Sign out', style: TextStyle(color: BidColors.orange)),
                   ),
                 ],
               ),
@@ -586,7 +601,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
+                      child: TrText(
                         _busy!,
                         key: const ValueKey('busy'),
                         style: const TextStyle(color: BidColors.soft),

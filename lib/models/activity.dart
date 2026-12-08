@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import '../l10n/lang.dart';
 
 /// One AI agent run from the Agent Activity log (`GET /api/activity`).
 class AgentRun {
@@ -81,8 +82,8 @@ String dayLabel(DateTime d, [DateTime? now]) {
   final a = DateTime(d.year, d.month, d.day);
   final b = DateTime(today.year, today.month, today.day);
   final diff = b.difference(a).inDays;
-  if (diff == 0) return 'Today';
-  if (diff == 1) return 'Yesterday';
+  if (diff == 0) return tr('Today');
+  if (diff == 1) return tr('Yesterday');
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const months = [
     'Jan',

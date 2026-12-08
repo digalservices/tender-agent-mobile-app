@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'company_details.dart';
+import '../l10n/lang.dart';
 
 /// The sign-up wizard - the same six steps, checklist and rules as the website's.
 const signupSteps = 6;
@@ -116,17 +117,17 @@ String rupeesInWords(String rupees) {
 final _email = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
 List<String> validateAccount(String email, String password, String confirm) => [
-  if (!_email.hasMatch(email)) 'Enter a valid email address.',
+  if (!_email.hasMatch(email)) tr('Enter a valid email address.'),
   if (password.length < minPassword)
-    'Password must be at least $minPassword characters.'
+    tr('Password must be at least {n} characters.', {'n': minPassword})
   else if (password != confirm)
-    'The two passwords do not match.',
+    tr('The two passwords do not match.'),
 ];
 
 List<String> validateFile(String name, int size) {
-  if (size == 0) return ['$name is empty.'];
+  if (size == 0) return [tr('{name} is empty.', {'name': name})];
   if (size > maxSignupFileBytes) {
-    return ['$name is larger than ${maxSignupFileBytes ~/ (1024 * 1024)} MB.'];
+    return [tr('{name} is larger than {mb} MB.', {'name': name, 'mb': maxSignupFileBytes ~/ (1024 * 1024)})];
   }
   return [];
 }
@@ -144,7 +145,9 @@ List<String> validateCompanyStep(Map<String, dynamic> v) {
     if (s('udyam_number').isNotEmpty && !isValidUdyam(s('udyam_number')))
       'Udyam number looks invalid (e.g. UDYAM-OD-12-1234567).',
     if (s('year_established').isNotEmpty && !_validYear(s('year_established')))
-      'Year established must be between 1800 and ${DateTime.now().year}.',
+      tr('Year established must be between 1800 and {year}.', {
+        'year': DateTime.now().year,
+      }),
     if (s('annual_turnover_cr').isNotEmpty &&
         double.tryParse(s('annual_turnover_cr')) == null)
       'Annual turnover must be a number.',

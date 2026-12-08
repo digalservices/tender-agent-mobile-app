@@ -5,11 +5,12 @@ import '../services/api_client.dart';
 import '../widgets/bars.dart';
 import '../widgets/tender_activity_view.dart';
 import '../widgets/tender_card.dart';
+import '../l10n/l10n.dart';
 
 const _kindStyle = <String, (IconData, Color)>{
   'Tender search': (Icons.travel_explore, Color(0xFF2563EB)),
   'Question': (Icons.forum, Color(0xFF7C3AED)),
-  'Eligibility check': (Icons.checklist, Color(0xFF16A34A)),
+  'Eligibility check': (Icons.done_all, Color(0xFF16A34A)),
   'Bid documents': (Icons.edit_document, Color(0xFFF59E0B)),
   'Price bid': (Icons.request_quote, Color(0xFF0891B2)),
   'Pre-check': (Icons.fact_check, Color(0xFF64748B)),
@@ -55,7 +56,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not load the activity: $e');
+      if (mounted) setState(() => _error = tr('Could not load the activity: {e}', {'e': e}));
     }
   }
 
@@ -63,10 +64,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Agent & Tender Activity'),
+        title: const TrText('Agent & Tender Activity'),
         actions: [
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: tr('Refresh'),
             icon: const Icon(Icons.refresh),
             onPressed: _load,
           ),
@@ -84,12 +85,12 @@ class _ActivityScreenState extends State<ActivityScreen> {
                   ButtonSegment(
                     value: false,
                     icon: Icon(Icons.smart_toy),
-                    label: Text('Agent'),
+                    label: TrText('Agent'),
                   ),
                   ButtonSegment(
                     value: true,
                     icon: Icon(Icons.travel_explore),
-                    label: Text('Tenders'),
+                    label: TrText('Tenders'),
                   ),
                 ],
                 selected: {_tenders},
@@ -115,9 +116,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_error!, textAlign: TextAlign.center),
+              TrText(_error!, textAlign: TextAlign.center),
               const SizedBox(height: 12),
-              FilledButton(onPressed: _load, child: const Text('Try again')),
+              FilledButton(onPressed: _load, child: const TrText('Try again')),
             ],
           ),
         ),
@@ -129,7 +130,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
-          child: Text(
+          child: TrText(
             'No activity yet. Each time you ask the AI agent something, the run shows up here with every step it took.',
             textAlign: TextAlign.center,
           ),
@@ -186,7 +187,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
+          const TrText(
             'Every question the AI agent worked on - what it searched, read and found',
           ),
           const SizedBox(height: 10),
@@ -195,7 +196,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             children: [
               for (final p in _periods.keys)
                 ChoiceChip(
-                  label: Text(p),
+                  label: TrText(p),
                   selected: _period == p,
                   onSelected: (_) => setState(() => _period = p),
                 ),
@@ -253,7 +254,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           if (runs.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
-              child: Center(child: Text('No agent runs in the last $_period.')),
+              child: Center(child: TrText('No agent runs in the last {period}.', args: {'period': tr(_period)})),
             )
           else ...[
             const SizedBox(height: 16),
@@ -268,7 +269,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(k),
+                        label: TrText(k),
                         selected: _kind == k,
                         onSelected: (_) => setState(() {
                           _kind = k;
@@ -281,7 +282,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Errors only'),
+              title: const TrText('Errors only'),
               value: _errorsOnly,
               onChanged: (v) => setState(() {
                 _errorsOnly = v;
@@ -291,13 +292,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
             if (shown.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(16),
-                child: Text('No runs match these filters.'),
+                child: TrText('No runs match these filters.'),
               ),
             ..._list(shown.take(_limit).toList()),
             if (shown.length > _limit)
               TextButton(
                 onPressed: () => setState(() => _limit += 20),
-                child: Text('Show more (${shown.length - _limit} older)'),
+                child: TrText('Show more ({n} older)', args: {'n': shown.length - _limit}),
               ),
           ],
         ],
@@ -332,12 +333,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            const TrText(
               'Runs per day',
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            Text(
-              '${runs.length} runs, last $span days · green = success, red = error',
+            TrText(
+              '{runs} runs, last {days} days · green = success, red = error',
+              args: {'runs': runs.length, 'days': span},
               style: const TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 10),
@@ -362,7 +364,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
         out.add(
           Padding(
             padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: Text(
+            child: TrText(
               dayLabel(when).toUpperCase(),
               style: const TextStyle(
                 fontSize: 12,
@@ -387,10 +389,15 @@ class _ActivityScreenState extends State<ActivityScreen> {
     final meta = [
       time,
       formatDuration(r.durationS),
-      '${r.steps.length} step${r.steps.length == 1 ? '' : 's'}',
-      if (r.tendersFound > 0) '${r.tendersFound} tenders found',
+      r.steps.length == 1
+          ? tr('1 step')
+          : tr('{n} steps', {'n': r.steps.length}),
+      if (r.tendersFound > 0) tr('{tendersFound} tenders found', {'tendersFound': r.tendersFound}),
       if (r.tokens > 0)
-        '${formatTokens(r.tokens)} tokens · ≈${formatCost(r.costUsd)}',
+        tr('{tokens} tokens · ≈{cost}', {
+          'tokens': formatTokens(r.tokens),
+          'cost': formatCost(r.costUsd),
+        }),
     ].join(' · ');
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
@@ -404,7 +411,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 Icon(style.$1, color: style.$2, size: 20),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(
+                  child: TrText(
                     r.kind,
                     style: TextStyle(
                       color: style.$2,
@@ -419,13 +426,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
               ],
             ),
             const SizedBox(height: 6),
-            Text(r.question, maxLines: 4, overflow: TextOverflow.ellipsis),
+            TrText(r.question, maxLines: 4, overflow: TextOverflow.ellipsis),
             const SizedBox(height: 4),
-            Text(meta, style: const TextStyle(fontSize: 12)),
+            TrText(meta, style: const TextStyle(fontSize: 12)),
             if (r.error.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text(
+                child: TrText(
                   r.error,
                   style: TextStyle(color: Colors.red.shade700, fontSize: 12.5),
                 ),
@@ -437,8 +444,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 child: ExpansionTile(
                   tilePadding: EdgeInsets.zero,
                   dense: true,
-                  title: Text(
-                    'What the agent did (${r.steps.length} steps)',
+                  title: TrText(
+                    'What the agent did ({n} steps)',
+          args: {'n': r.steps.length},
                     style: const TextStyle(fontSize: 13.5),
                   ),
                   children: [
@@ -447,7 +455,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         alignment: Alignment.centerLeft,
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
+                          child: TrText(
                             s,
                             style: const TextStyle(fontSize: 12.5),
                           ),
@@ -459,7 +467,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
             else
               const Padding(
                 padding: EdgeInsets.only(top: 4),
-                child: Text(
+                child: TrText(
                   'Answered directly, without searching.',
                   style: TextStyle(fontSize: 12.5),
                 ),
@@ -470,7 +478,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                 child: TextButton.icon(
                   onPressed: () => widget.onAsk(r.question),
                   icon: const Icon(Icons.replay, size: 18),
-                  label: const Text('Run again'),
+                  label: const TrText('Run again'),
                 ),
               ),
           ],

@@ -8,6 +8,7 @@ import '../models/saved_tender.dart';
 import '../models/tender.dart';
 import 'api_client.dart';
 import 'saved_tenders_service.dart';
+import '../l10n/lang.dart';
 
 /// Which subset of tenders to show. Lives here so the Dashboard tiles can open the Tenders tab filtered.
 enum TenderFilter { all, newOnes, closing, highValue, highRisk }
@@ -74,7 +75,7 @@ class TendersController extends ChangeNotifier {
       return null;
     }
     if (compareIds.length >= maxCompare) {
-      return 'You can compare up to $maxCompare tenders - remove one first.';
+      return tr('You can compare up to {maxCompare} tenders - remove one first.', {'maxCompare': maxCompare});
     }
     compareIds.add(t.id);
     notifyListeners();
@@ -98,7 +99,7 @@ class TendersController extends ChangeNotifier {
     } on ApiException catch (e) {
       error = e.message;
     } catch (e) {
-      error = 'Could not load tenders: $e';
+      error = tr('Could not load tenders: {e}', {'e': e});
     } finally {
       loading = false;
       notifyListeners();
@@ -162,7 +163,7 @@ class TendersController extends ChangeNotifier {
       await action();
       return null;
     } catch (e) {
-      return 'Could not update saved tenders: $e';
+      return tr('Could not update saved tenders: {e}', {'e': e});
     }
   }
 

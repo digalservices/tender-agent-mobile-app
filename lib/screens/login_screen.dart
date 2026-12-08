@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
+import '../widgets/language_picker.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({
@@ -62,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await widget.auth.sendPasswordReset(email);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Password reset email sent to $email.')),
+        SnackBar(content: TrText('Password reset email sent to {email}.', args: {'email': email})),
       );
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -89,9 +91,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         key: const ValueKey('login-back'),
                         onPressed: widget.onBack,
                         icon: const Icon(Icons.arrow_back, size: 18, color: Colors.white70),
-                        label: const Text('Back', style: TextStyle(color: Colors.white70)),
+                        label: const TrText('Back', style: TextStyle(color: Colors.white70)),
                       ),
                     ),
+                  const Align(
+                    alignment: Alignment.centerRight,
+                    child: LanguageToggle(),
+                  ),
                   const Text.rich(
                     TextSpan(
                       children: [
@@ -108,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  const TrText(
                     'Find, check and bid for tenders',
                     style: TextStyle(color: Colors.white70),
                   ),
@@ -124,7 +130,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
+                            TrText(
                               'Log in',
                               style: Theme.of(context).textTheme.titleLarge
                                   ?.copyWith(fontWeight: FontWeight.w700),
@@ -134,8 +140,8 @@ class _LoginScreenState extends State<LoginScreen> {
                               controller: _email,
                               keyboardType: TextInputType.emailAddress,
                               autofillHints: const [AutofillHints.email],
-                              decoration: const InputDecoration(
-                                labelText: 'Email',
+                              decoration: InputDecoration(
+                                labelText: tr('Email'),
                               ),
                               validator: (v) => (v == null || !v.contains('@'))
                                   ? 'Enter a valid email'
@@ -147,7 +153,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               obscureText: _hide,
                               autofillHints: const [AutofillHints.password],
                               decoration: InputDecoration(
-                                labelText: 'Password',
+                                labelText: tr('Password'),
                                 suffixIcon: IconButton(
                                   icon: Icon(
                                     _hide
@@ -165,7 +171,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             if (_error != null) ...[
                               const SizedBox(height: 12),
-                              Text(
+                              TrText(
                                 _error!,
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
@@ -184,11 +190,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                         color: Colors.white,
                                       ),
                                     )
-                                  : const Text('Log in'),
+                                  : const TrText('Log in'),
                             ),
                             TextButton(
                               onPressed: _busy ? null : _forgot,
-                              child: const Text('Forgot password?'),
+                              child: const TrText('Forgot password?'),
                             ),
                           ],
                         ),
@@ -199,13 +205,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Text(
+                      const TrText(
                         'New here?',
                         style: TextStyle(color: Colors.white70),
                       ),
                       TextButton(
                         onPressed: _busy ? null : widget.onSignUp,
-                        child: const Text(
+                        child: const TrText(
                           'Sign up',
                           style: TextStyle(
                             color: Color(0xFF60A5FA),

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../l10n/lang.dart';
 
 /// File types the web app accepts (documents.SUPPORTED_TYPES) and its size limit.
 const supportedExtensions = ['pdf', 'docx', 'txt', 'md'];
@@ -54,10 +55,10 @@ class DocumentService {
 
   /// Splits the file into chunks, then writes the metadata last (like the web app).
   Future<void> upload(String uid, String filename, Uint8List data) async {
-    if (data.isEmpty) throw DocumentException('$filename is empty.');
+    if (data.isEmpty) throw DocumentException(tr('{filename} is empty.', {'filename': filename}));
     if (data.length > maxFileBytes) {
       throw DocumentException(
-        '$filename is larger than ${maxFileBytes ~/ (1024 * 1024)} MB.',
+        tr('{filename} is larger than {mb} MB.', {'filename': filename, 'mb': maxFileBytes ~/ (1024 * 1024)}),
       );
     }
     final ref = _docs(uid).doc();
@@ -94,7 +95,7 @@ class DocumentService {
       await _deleteChunks(
         ref,
       ); // best effort: don't leave orphaned pieces behind
-      throw DocumentException('Could not upload $filename: $e');
+      throw DocumentException(tr('Could not upload {filename}: {e}', {'filename': filename, 'e': e}));
     }
   }
 

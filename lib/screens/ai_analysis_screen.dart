@@ -14,6 +14,7 @@ import '../services/tender_files.dart';
 import '../widgets/table_cards.dart';
 import '../services/tenders_controller.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 /// The website's AI Analysis page: a hero card with the company's key facts and "Find best tenders for me",
 /// starter questions, and the conversation with the Tender Agent (tender tables with bid-work buttons).
@@ -96,7 +97,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
+        content: TrText(msg),
         backgroundColor: error ? Colors.red.shade700 : null,
         duration: Duration(seconds: error ? 6 : 4),
       ),
@@ -160,12 +161,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Enclosures'),
-          content: Text(note),
+          title: const TrText('Enclosures'),
+          content: TrText(note),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c),
-              child: const Text('OK'),
+              child: const TrText('OK'),
             ),
           ],
         ),
@@ -182,19 +183,19 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Delete chat history'),
-          content: const Text(
+          title: const TrText('Delete chat history'),
+          content: const TrText(
             'This clears the conversation and removes it from your account. This can\'t be undone.',
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(c, false),
-              child: const Text('Cancel'),
+              child: const TrText('Cancel'),
             ),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(100, 44)),
               onPressed: () => Navigator.pop(c, true),
-              child: const Text('Delete'),
+              child: const TrText('Delete'),
             ),
           ],
         ),
@@ -210,7 +211,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
   Widget _hero() {
     final c = _company ?? const <String, dynamic>{};
     final turnover = rupeesFromCrore(c['annual_turnover_cr']);
-    final name = '${c['company_name'] ?? 'your company'}';
+    final name = '${c['company_name'] ?? tr('your company')}';
     final contact = '${c['contact_person'] ?? ''}'.trim();
     final first = contact.isEmpty ? '' : ' ${contact.split(' ').first}';
     final docs = _docCount;
@@ -241,7 +242,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             children: [
               Icon(Icons.auto_awesome, color: Colors.white70, size: 18),
               SizedBox(width: 6),
-              Text(
+              TrText(
                 'AI TENDER AGENT',
                 style: TextStyle(
                   color: Colors.white70,
@@ -253,8 +254,9 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            "Hi$first, let's find your next win",
+          TrText(
+            "Hi{name}, let's find your next win",
+            args: {'name': first},
             style: const TextStyle(
               color: Colors.white,
               fontSize: 22,
@@ -262,8 +264,9 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            "I read $name's profile and ${docs ?? 'your'} saved document(s), search live tenders and rank the ones you can actually win - with reasons, risks and the documents to prepare.",
+          TrText(
+            "I read {name}'s profile and {docs} saved document(s), search live tenders and rank the ones you can actually win - with reasons, risks and the documents to prepare.",
+            args: {'name': name, 'docs': docs ?? tr('your')},
             style: const TextStyle(color: Colors.white70, height: 1.35),
           ),
           const SizedBox(height: 14),
@@ -274,7 +277,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             ),
             onPressed: _chat.running || !_chat.aiReady ? null : _findBest,
             icon: const Icon(Icons.travel_explore),
-            label: const Text('Find best tenders for me'),
+            label: const TrText('Find best tenders for me'),
           ),
           const SizedBox(height: 14),
           // Tiles size themselves to their text, so a larger phone font never overflows.
@@ -302,7 +305,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                             Icon(s.$1, color: Colors.white70, size: 14),
                             const SizedBox(width: 4),
                             Expanded(
-                              child: Text(
+                              child: TrText(
                                 s.$2,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -315,7 +318,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                           ],
                         ),
                         const SizedBox(height: 2),
-                        Text(
+                        TrText(
                           s.$3,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -351,7 +354,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 16),
-        Text('TRY ASKING', style: Theme.of(context).textTheme.labelMedium),
+        TrText('TRY ASKING', style: Theme.of(context).textTheme.labelMedium),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -360,7 +363,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             for (final (i, s) in items.indexed)
               ActionChip(
                 avatar: Icon(icons[i % icons.length], size: 18),
-                label: Text(s.label),
+                label: TrText(s.label),
                 onPressed: _chat.running ? null : () => _send(s.prompt),
               ),
           ],
@@ -440,7 +443,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: [
             for (final t in tenders) ...[
-              Text(
+              TrText(
                 t.title,
                 style: Theme.of(
                   context,
@@ -465,12 +468,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                       children: [
                         SizedBox(
                           width: 112,
-                          child: Text(
+                          child: TrText(
                             label,
                             style: const TextStyle(color: Colors.black54),
                           ),
                         ),
-                        Expanded(child: Text(value)),
+                        Expanded(child: TrText(value)),
                       ],
                     ),
                   ),
@@ -482,7 +485,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     icon: Icon(
                       isBidAssistLink(t.link) ? Icons.folder_zip : Icons.link,
                     ),
-                    label: Text(
+                    label: TrText(
                       isBidAssistLink(t.link)
                           ? 'Tender documents'
                           : 'Copy tender documents link',
@@ -504,7 +507,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 10),
-        Text(
+        TrText(
           'Tick the tenders to prepare bids for',
           style: Theme.of(context).textTheme.labelMedium,
         ),
@@ -519,19 +522,21 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                   ? null
                   : (on) => _chat.toggle(index, t.ref, on == true),
               controlAffinity: ListTileControlAffinity.leading,
-              title: Text(
+              title: TrText(
                 t.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              subtitle: Text(
+              subtitle: TrText(
                 [
-                  'BID NO ${t.ref}',
+                  tr('BID NO {ref}', {'ref': t.ref}),
                   if (t.authority.isNotEmpty) t.authority,
                   if (t.location.isNotEmpty) t.location,
-                  'Value ${formatValueCr(t.value == null ? null : t.value! / 1e7)}',
-                  if (t.dueDate != null) 'Due ${t.dueDate}',
+                  tr('Value {v}', {
+                    'v': formatValueCr(t.value == null ? null : t.value! / 1e7),
+                  }),
+                  if (t.dueDate != null) tr('Due {dueDate}', {'dueDate': t.dueDate}),
                 ].join(' · '),
               ),
             ),
@@ -550,7 +555,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                         if (picked.contains(t.ref)) t,
                     ]),
               icon: const Icon(Icons.info_outline, size: 18),
-              label: const Text('Tender details'),
+              label: const TrText('Tender details'),
             ),
             for (final (job, text) in bidJobs)
               FilledButton.tonal(
@@ -558,7 +563,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                 onPressed: picked.isEmpty || _chat.running
                     ? null
                     : () => _bid(job, index),
-                child: Text(text),
+                child: TrText(text),
               ),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
@@ -569,7 +574,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                 _allSaved(index) ? Icons.bookmark_remove : Icons.bookmark_add,
                 size: 18,
               ),
-              label: Text(
+              label: TrText(
                 _allSaved(index) ? 'Remove from saved' : 'Save tender',
               ),
             ),
@@ -591,12 +596,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () => _download(index),
             icon: const Icon(Icons.download),
-            label: Text(word ? 'Download as Word' : 'Download as Excel'),
+            label: TrText(word ? 'Download as Word' : 'Download as Excel'),
           ),
           if (word)
             const Padding(
               padding: EdgeInsets.only(top: 4),
-              child: Text(
+              child: TrText(
                 'Uses the letterhead, signature and seal saved in Settings.',
                 style: TextStyle(fontSize: 12, color: Colors.black54),
               ),
@@ -617,7 +622,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             color: AppColors.blue,
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Text(
+          child: TrText(
             m.text.replaceAll('*', ''),
             style: const TextStyle(color: Colors.white),
           ),
@@ -639,7 +644,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             children: [
               Icon(Icons.smart_toy, size: 18, color: AppColors.blue),
               SizedBox(width: 6),
-              Text(
+              TrText(
                 'Tender Agent',
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
               ),
@@ -670,7 +675,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: const Size(0, 46)),
               onPressed: _chat.cancelConfirm,
-              child: const Text('Cancel'),
+              child: const TrText('Cancel'),
             ),
           ),
           const SizedBox(width: 10),
@@ -682,7 +687,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                 if (err != null) _toast(err, error: true);
               },
               icon: const Icon(Icons.play_arrow),
-              label: const Text('Run anyway'),
+              label: const TrText('Run anyway'),
             ),
           ),
         ],
@@ -711,7 +716,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
+                child: TrText(
                   _chat.label.isEmpty ? 'Working...' : _chat.label,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
@@ -721,15 +726,16 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           for (final s in steps)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(s, style: const TextStyle(fontSize: 12.5)),
+              child: TrText(s, style: const TextStyle(fontSize: 12.5)),
             ),
           if (_chat.queued > 0) ...[
             const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    '${_chat.queued} more tender(s) waiting - each is handled on its own.',
+                  child: TrText(
+                    '{n} more tender(s) waiting - each is handled on its own.',
+          args: {'n': _chat.queued},
                     style: const TextStyle(fontSize: 12.5),
                   ),
                 ),
@@ -738,13 +744,13 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     final err = await _chat.stopQueue();
                     if (err != null) _toast(err, error: true);
                   },
-                  child: const Text('Stop the rest'),
+                  child: const TrText('Stop the rest'),
                 ),
               ],
             ),
           ],
           const SizedBox(height: 4),
-          const Text(
+          const TrText(
             'This can take a few minutes. You can switch tabs - the answer will be here.',
             style: TextStyle(fontSize: 12, color: Colors.black54),
           ),
@@ -774,13 +780,14 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  '$count tender${count == 1 ? '' : 's'} selected',
+                child: TrText(
+                  count == 1 ? '1 tender selected' : '{n} tenders selected',
+          args: {'n': count},
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
               IconButton(
-                tooltip: 'Close - untick all',
+                tooltip: tr('Close - untick all'),
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.close),
                 onPressed: _chat.clearSelection,
@@ -801,7 +808,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     if ((_chat.selected[index] ?? {}).contains(t.ref)) t,
                 ]),
                 icon: const Icon(Icons.info_outline, size: 18),
-                label: const Text('Tender details'),
+                label: const TrText('Tender details'),
               ),
               for (final (job, text) in bidJobs)
                 FilledButton(
@@ -810,7 +817,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   onPressed: _chat.running ? null : () => _bid(job, index),
-                  child: Text(text),
+                  child: TrText(text),
                 ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
@@ -822,7 +829,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                   _allSaved(index) ? Icons.bookmark_remove : Icons.bookmark_add,
                   size: 18,
                 ),
-                label: Text(
+                label: TrText(
                   _allSaved(index) ? 'Remove from saved' : 'Save tender',
                 ),
               ),
@@ -839,14 +846,14 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       TextButton.icon(
         onPressed: _chat.running ? null : () => _newChat(),
         icon: const Icon(Icons.add_comment_outlined, size: 18),
-        label: const Text('New chat'),
+        label: const TrText('New chat'),
       ),
       TextButton.icon(
         onPressed: _chat.messages.isEmpty || _chat.running
             ? null
             : () => _newChat(confirm: true),
         icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-        label: const Text('Delete history'),
+        label: const TrText('Delete history'),
       ),
     ],
   );
@@ -861,12 +868,12 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
             controller: _scroll,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             children: [
-              Text(
+              TrText(
                 'AI Analysis',
                 style: Theme.of(context).textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
-              const Text(
+              const TrText(
                 'Ask about your company, or find the tenders that suit it best',
               ),
               _actions(),
@@ -874,7 +881,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
               if (!_chat.aiReady)
                 const Padding(
                   padding: EdgeInsets.only(top: 12),
-                  child: Text(
+                  child: TrText(
                     'The AI service is not set up yet. Please contact the administrator.',
                     style: TextStyle(color: Colors.orange),
                   ),
@@ -885,7 +892,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
+                        child: TrText(
                           _chat.error!,
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
@@ -894,7 +901,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                       ),
                       TextButton(
                         onPressed: _chat.refresh,
-                        child: const Text('Retry'),
+                        child: const TrText('Retry'),
                       ),
                     ],
                   ),
@@ -927,8 +934,8 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                     onSubmitted: _send,
                     decoration: InputDecoration(
                       hintText: _chat.running
-                          ? 'The AI is working...'
-                          : 'e.g. Which tenders are best for my company?',
+                          ? tr('The AI is working...')
+                          : tr('e.g. Which tenders are best for my company?'),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 12,

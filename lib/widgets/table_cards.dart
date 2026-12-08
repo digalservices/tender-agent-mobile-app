@@ -3,6 +3,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 
 import '../models/md_table.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 bool _blank(String v) {
   final t = v.replaceAll('*', '').trim();
@@ -102,7 +103,7 @@ class _TenderCardState extends State<_TenderCard> {
             padding: const EdgeInsets.only(top: 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [Text(table.header[c], style: muted), _md(value)],
+              children: [TrText(table.header[c], style: muted), _md(value)],
             ),
           ),
         );
@@ -130,7 +131,7 @@ class _TenderCardState extends State<_TenderCard> {
                     color: AppColors.navy,
                     shape: BoxShape.circle,
                   ),
-                  child: Text(
+                  child: TrText(
                     row[rank].replaceAll('*', ''),
                     style: const TextStyle(
                       color: Colors.white,
@@ -151,8 +152,9 @@ class _TenderCardState extends State<_TenderCard> {
                     if (bid >= 0 && !_blank(row[bid]))
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(
-                          'BID NO ${row[bid].replaceAll('*', '')}',
+                        child: TrText(
+                          'BID NO {id}',
+            args: {'id': row[bid].replaceAll('*', '')},
                           style: muted,
                         ),
                       ),
@@ -162,7 +164,7 @@ class _TenderCardState extends State<_TenderCard> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
+                            TrText(
                               _open ? 'Hide details' : 'Details',
                               style: const TextStyle(
                                 color: AppColors.blue,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 /// A horizontal bar per label, the bar length relative to the biggest value. Used by the Reports charts.
 class HBarList extends StatelessWidget {
@@ -13,7 +14,7 @@ class HBarList extends StatelessWidget {
     if (items.isEmpty) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 8),
-        child: Text('Nothing to show yet.'),
+        child: TrText('Nothing to show yet.'),
       );
     }
     final top = items.map((e) => e.$2).fold<num>(0, (a, b) => a > b ? a : b);
@@ -26,7 +27,7 @@ class HBarList extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 110,
-                  child: Text(
+                  child: TrText(
                     label,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -44,7 +45,7 @@ class HBarList extends StatelessWidget {
                 ),
                 SizedBox(
                   width: 44,
-                  child: Text(
+                  child: TrText(
                     '$value',
                     textAlign: TextAlign.right,
                     style: const TextStyle(
@@ -101,7 +102,7 @@ class DayBars extends StatelessWidget {
                     const SizedBox(height: 3),
                     SizedBox(
                       height: 16,
-                      child: Text(
+                      child: TrText(
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.clip,
@@ -144,13 +145,13 @@ class KpiTile extends StatelessWidget {
       children: [
         Icon(icon, color: color, size: 20),
         const SizedBox(height: 6),
-        Text(
+        TrText(
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
-        Text(label, style: const TextStyle(fontSize: 12)),
+        TrText(label, style: const TextStyle(fontSize: 12)),
       ],
     ),
   );

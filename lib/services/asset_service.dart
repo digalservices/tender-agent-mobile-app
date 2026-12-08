@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../l10n/lang.dart';
 
 /// The single saved files of a company, stored exactly like the web app does:
 ///   companies/{uid}/{kind}/current            name, size, chunks, uploaded_at (+ person_name, designation)
@@ -80,10 +81,10 @@ class AssetService {
     Uint8List data, {
     Map<String, dynamic> extra = const {},
   }) async {
-    if (data.isEmpty) throw StateError('$name is empty.');
+    if (data.isEmpty) throw StateError(tr('{name} is empty.', {'name': name}));
     if (data.length > maxAssetBytes) {
       throw StateError(
-        '$name is larger than ${maxAssetBytes ~/ (1024 * 1024)} MB.',
+        tr('{name} is larger than {mb} MB.', {'name': name, 'mb': maxAssetBytes ~/ (1024 * 1024)}),
       );
     }
     final ref = _ref(uid, kind);

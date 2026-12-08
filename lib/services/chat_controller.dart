@@ -6,6 +6,7 @@ import 'package:open_filex/open_filex.dart';
 
 import '../models/chat.dart';
 import 'api_client.dart';
+import '../l10n/lang.dart';
 
 /// The AI Analysis conversation. The AI runs on the server; this sends requests and polls for the steps
 /// and the answer, so a long job survives the phone sleeping or the tab changing.
@@ -56,7 +57,7 @@ class ChatController extends ChangeNotifier {
     } on ApiException catch (e) {
       error = e.message;
     } catch (e) {
-      error = 'Could not load the chat: $e';
+      error = tr('Could not load the chat: {e}', {'e': e});
     } finally {
       _polling = false;
     }
@@ -168,13 +169,16 @@ class ChatController extends ChangeNotifier {
       await File(path).writeAsBytes(file.bytes, flush: true);
       final result = await OpenFilex.open(path);
       final notes = [
-        if (file.attached.isNotEmpty) 'Attached: ${file.attached.join(', ')}.',
+        if (file.attached.isNotEmpty)
+          tr('Attached: {files}.', {'files': file.attached.join(', ')}),
         if (file.missing.isNotEmpty)
-          'Not in your saved documents - attach before submitting: ${file.missing.join(', ')}.',
+          tr('Not in your saved documents - attach before submitting: {files}.', {
+            'files': file.missing.join(', '),
+          }),
       ].join('\n');
       if (result.type != ResultType.done) {
         return (
-          'Saved as ${file.name}, but no app was found to open it. (${result.message})',
+          tr('Saved as {name}, but no app was found to open it. ({message})', {'name': file.name, 'message': result.message}),
           notes,
         );
       }
@@ -182,7 +186,7 @@ class ChatController extends ChangeNotifier {
     } on ApiException catch (e) {
       return (e.message, null);
     } catch (e) {
-      return ('Could not open the file: $e', null);
+      return (tr('Could not open the file: {e}', {'e': e}), null);
     }
   }
 

@@ -6,6 +6,7 @@ import '../models/tender.dart';
 import '../services/tender_files.dart';
 import '../theme.dart';
 import 'tender_card.dart';
+import '../l10n/l10n.dart';
 
 /// The website's quick actions. Each becomes a question for the AI Analysis chat.
 const quickActions = <String, String>{
@@ -78,12 +79,12 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
           children: [
             Icon(icon, color: color),
             const SizedBox(height: 4),
-            Text(
+            TrText(
               value,
               textAlign: TextAlign.center,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            Text(
+            TrText(
               label,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
@@ -101,7 +102,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
       AppColors.blue,
       Colors.amber.shade700,
     ];
-    final remaining = t.daysLeft == null ? '—' : '${t.daysLeft} Days';
+    final remaining = t.daysLeft == null ? '—' : tr('{daysLeft} Days', {'daysLeft': t.daysLeft});
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -122,7 +123,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                 child: Row(
                   children: [
                     Flexible(
-                      child: Text(
+                      child: TrText(
                         'Tender Agent',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -142,7 +143,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                           color: Colors.green.withAlpha(30),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: Text(
+                        child: TrText(
                           '● Online',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -158,7 +159,9 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                 ),
               ),
               IconButton(
-                tooltip: widget.saved ? 'Remove from saved' : 'Save tender',
+                tooltip: widget.saved
+                    ? tr('Remove from saved')
+                    : tr('Save tender'),
                 visualDensity: VisualDensity.compact,
                 icon: Icon(
                   widget.saved
@@ -168,7 +171,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                 onPressed: widget.onSave,
               ),
               IconButton(
-                tooltip: 'Refresh tenders',
+                tooltip: tr('Refresh tenders'),
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.refresh),
                 onPressed: widget.onRefresh,
@@ -183,7 +186,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
               color: const Color(0xFFEDEBFF),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Text(
+            child: const TrText(
               "Here's how this tender matches your company profile. Use the actions below for a full AI check "
               'against the tender documents.',
               style: TextStyle(color: Color(0xFF3B2F8F)),
@@ -197,7 +200,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(
+                      child: TrText(
                         t.title,
                         style: text.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
@@ -208,8 +211,8 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                     if (t.link.isNotEmpty)
                       IconButton(
                         tooltip: isBidAssistLink(t.link)
-                            ? 'Tender documents'
-                            : 'Copy tender documents link',
+                            ? tr('Tender documents')
+                            : tr('Copy tender documents link'),
                         icon: const Icon(
                           Icons.open_in_new,
                           color: AppColors.blue,
@@ -218,8 +221,9 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                       ),
                   ],
                 ),
-                Text(
-                  '${t.department} • Tender ID: ${t.id}',
+                TrText(
+                  '{dept} • Tender ID: {id}',
+          args: {'dept': t.department, 'id': t.id},
                   style: text.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -253,7 +257,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                TrText(
                   'Profile Match',
                   style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                 ),
@@ -278,7 +282,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                                 children: [
                                   SizedBox(
                                     width: 74,
-                                    child: Text(e.key, style: text.bodySmall),
+                                    child: TrText(e.key, style: text.bodySmall),
                                   ),
                                   Expanded(
                                     child: LinearProgressIndicator(
@@ -291,7 +295,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                                   ),
                                   SizedBox(
                                     width: 42,
-                                    child: Text(
+                                    child: TrText(
                                       '${e.value}%',
                                       textAlign: TextAlign.right,
                                       style: text.bodySmall,
@@ -305,7 +309,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                               Flexible(
                                 child: SizedBox(
                                   width: 74,
-                                  child: Text(
+                                  child: TrText(
                                     'Risk Level',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -319,7 +323,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                                 color: riskColor(t.risk),
                               ),
                               const SizedBox(width: 6),
-                              Text(
+                              TrText(
                                 t.risk,
                                 style: TextStyle(
                                   color: riskColor(t.risk),
@@ -332,7 +336,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                           if (t.riskReason.isNotEmpty)
                             Padding(
                               padding: const EdgeInsets.only(left: 92, top: 2),
-                              child: Text(t.riskReason, style: text.bodySmall),
+                              child: TrText(t.riskReason, style: text.bodySmall),
                             ),
                         ],
                       ),
@@ -353,14 +357,14 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        TrText(
                           'Executive Summary',
                           style: text.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
+                        TrText(
                           t.summary,
                           maxLines: 8,
                           overflow: TextOverflow.ellipsis,
@@ -376,7 +380,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  TrText(
                     'Key Requirements',
                     style: text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
@@ -395,7 +399,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                 const Icon(Icons.description, size: 20, color: AppColors.blue),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(
+                  child: TrText(
                     'Documents Required',
                     style: text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
@@ -421,12 +425,12 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                           color: d.have ? AppColors.blue : Colors.black38,
                         ),
                         const SizedBox(width: 8),
-                        Expanded(child: Text(d.label)),
+                        Expanded(child: TrText(d.label)),
                       ],
                     ),
                   ),
                 const SizedBox(height: 4),
-                Text(
+                TrText(
                   'Documents most tenders ask for · ticked = in your company profile',
                   style: text.bodySmall,
                 ),
@@ -438,7 +442,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
             textInputAction: TextInputAction.send,
             onSubmitted: (_) => _send(),
             decoration: InputDecoration(
-              hintText: 'Ask anything about this tender...',
+              hintText: tr('Ask anything about this tender...'),
               suffixIcon: IconButton(
                 icon: const Icon(Icons.arrow_upward),
                 onPressed: _send,
@@ -452,7 +456,7 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
             children: [
               for (final e in quickActions.entries)
                 ActionChip(
-                  label: Text(e.key),
+                  label: TrText(e.key),
                   avatar: e.key == 'Summarize'
                       ? const Icon(Icons.article_outlined, size: 18)
                       : null,
@@ -484,9 +488,9 @@ class _Requirement extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(width: 8),
-          Expanded(child: Text(label)),
+          Expanded(child: TrText(label)),
           const SizedBox(width: 8),
-          Text(
+          TrText(
             word,
             style: TextStyle(
               color: color,
@@ -504,6 +508,9 @@ class _DonutPainter extends CustomPainter {
   _DonutPainter(this.percent, this.color);
   final int percent;
   final Color color;
+
+  /// The language the text was drawn in, so the donut is redrawn when it changes.
+  final AppLang lang = Lang.current;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -538,10 +545,10 @@ class _DonutPainter extends CustomPainter {
     }
 
     label('$percent%', 24, FontWeight.w800, AppColors.ink, -20);
-    label('MATCH SCORE', 8, FontWeight.w600, Colors.black54, 8);
+    label(tr('MATCH SCORE'), 8, FontWeight.w600, Colors.black54, 8);
   }
 
   @override
   bool shouldRepaint(_DonutPainter old) =>
-      old.percent != percent || old.color != color;
+      old.percent != percent || old.color != color || old.lang != lang;
 }

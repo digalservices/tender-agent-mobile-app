@@ -8,6 +8,7 @@ import '../widgets/tender_agent_panel.dart';
 import '../widgets/tender_card.dart';
 import 'tender_detail_screen.dart';
 import 'tenders_screen.dart' show matchesQuery;
+import '../l10n/l10n.dart';
 
 /// The website's Comparisons page: up to four tenders side by side, the best value in each row marked,
 /// a recommendation, and a button to ask the AI for a detailed comparison.
@@ -40,7 +41,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
   }
 
   void _toast(String msg) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: TrText(msg)));
 
   Future<void> _pick() async {
     await showModalBottomSheet<void>(
@@ -59,7 +60,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Comparisons')),
+      appBar: AppBar(title: const TrText('Comparisons')),
       body: ListenableBuilder(
         listenable: _c,
         builder: (context, _) {
@@ -72,11 +73,11 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(_c.error!, textAlign: TextAlign.center),
+                          TrText(_c.error!, textAlign: TextAlign.center),
                           const SizedBox(height: 12),
                           FilledButton(
                             onPressed: _c.load,
-                            child: const Text('Try again'),
+                            child: const TrText('Try again'),
                           ),
                         ],
                       ),
@@ -93,7 +94,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text(
+              TrText(
                 'Put up to four tenders side by side and pick the one to bid on',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
@@ -101,10 +102,10 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
               OutlinedButton.icon(
                 onPressed: _pick,
                 icon: const Icon(Icons.add),
-                label: Text('Choose tenders (${items.length}/$maxCompare)'),
+                label: TrText('Choose tenders ({n}/{max})', args: {'n': items.length, 'max': maxCompare}),
               ),
               const SizedBox(height: 4),
-              Text(
+              TrText(
                 'Tip: the compare icon on a tender card or tender page adds it here.',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -127,19 +128,19 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
         children: [
           const Icon(Icons.compare_arrows, size: 44, color: AppColors.blue),
           const SizedBox(height: 8),
-          Text(
+          TrText(
             count == 0 ? 'Nothing to compare yet' : 'Add one more tender',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 6),
-          const Text(
+          const TrText(
             'Pick at least two tenders to see value, deadline, risk and how well each fits your company, side by side.',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: widget.onBrowse,
-            child: const Text('Browse tenders'),
+            child: const TrText('Browse tenders'),
           ),
         ],
       ),
@@ -163,10 +164,11 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
     final pick = recommended(items);
     final reasons = [
       best['match']!.contains(items.indexOf(pick))
-          ? 'highest profile match (${pick.match}%)'
-          : '${pick.match}% profile match',
-      '${pick.risk.toLowerCase()} risk',
-      if (pick.daysLeft != null) '${pick.daysLeft} days to prepare',
+          ? tr('highest profile match ({n}%)', {'n': pick.match})
+          : tr('{n}% profile match', {'n': pick.match}),
+      tr('{risk} risk', {'risk': tr(pick.risk).toLowerCase()}),
+      if (pick.daysLeft != null)
+        tr('{n} days to prepare', {'n': pick.daysLeft}),
     ];
     final listing = [
       for (final (n, t) in items.indexed)
@@ -184,7 +186,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
                 children: [
                   Icon(Icons.workspace_premium, color: AppColors.blue),
                   SizedBox(width: 6),
-                  Text(
+                  TrText(
                     'RECOMMENDED',
                     style: TextStyle(
                       fontSize: 12,
@@ -195,13 +197,13 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(
+              TrText(
                 pick.title,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
-              Text(
+              TrText(
                 '${reasons.join(', ')}.'.replaceFirstMapped(
                   RegExp(r'^.'),
                   (m) => m[0]!.toUpperCase(),
@@ -215,7 +217,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
                   'and why. Open each tender\'s details first.\n$listing',
                 ),
                 icon: const Icon(Icons.psychology),
-                label: const Text('Ask AI for a detailed comparison'),
+                label: const TrText('Ask AI for a detailed comparison'),
               ),
             ],
           ),
@@ -239,7 +241,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
         ),
       ),
       const SizedBox(height: 8),
-      Text(
+      TrText(
         'Swipe sideways to see every tender. Match and risk are quick screening figures, not an eligibility check.',
         style: Theme.of(context).textTheme.bodySmall,
       ),
@@ -263,7 +265,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
       children: [
         SizedBox(
           width: 96,
-          child: Text(label, style: const TextStyle(fontSize: 12.5)),
+          child: TrText(label, style: const TextStyle(fontSize: 12.5)),
         ),
         Expanded(child: value),
         if (best) Pill(bestLabel, Colors.green.shade700),
@@ -273,7 +275,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
 
   Widget _bar(int v) => Row(
     children: [
-      SizedBox(width: 38, child: Text('$v%')),
+      SizedBox(width: 38, child: TrText('$v%')),
       Expanded(
         child: LinearProgressIndicator(
           value: v / 100,
@@ -289,7 +291,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
     final (met, total) = requirementsMet(t);
     final due = t.deadline == null
         ? 'Not stated'
-        : '${t.deadline} · ${t.daysLeft == null ? '' : '${t.daysLeft} days left'}';
+        : '${t.deadline} · ${t.daysLeft == null ? '' : tr('{n} days left', {'n': t.daysLeft})}';
     final saved = _c.savedIds.contains(t.id);
     return Card(
       margin: EdgeInsets.zero,
@@ -309,13 +311,13 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
             else
               const SizedBox(height: 22),
             const SizedBox(height: 4),
-            Text(
+            TrText(
               t.title,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            Text(
+            TrText(
               '${t.department} · ID ${t.id}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -324,7 +326,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
             const SizedBox(height: 8),
             Row(
               children: [
-                Text(
+                TrText(
                   '${t.match}%',
                   style: TextStyle(
                     fontSize: 26,
@@ -333,7 +335,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
                   ),
                 ),
                 const SizedBox(width: 6),
-                const Text('profile match'),
+                const TrText('profile match'),
                 if (best['match']!.contains(i)) ...[
                   const SizedBox(width: 6),
                   Pill('Best', Colors.green.shade700),
@@ -361,25 +363,25 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
                   ),
                   _row(
                     'Estimated value',
-                    Text(formatValueCr(t.valueCr)),
+                    TrText(formatValueCr(t.valueCr)),
                     best: best['value']!.contains(i),
                     bestLabel: 'Highest',
                   ),
                   _row(
                     'EMD',
-                    Text(formatValueCr(t.emdCr)),
+                    TrText(formatValueCr(t.emdCr)),
                     best: best['emd']!.contains(i),
                     bestLabel: 'Lowest',
                   ),
                   _row(
                     'Document fee',
-                    Text(formatValueCr(t.docCostCr)),
+                    TrText(formatValueCr(t.docCostCr)),
                     best: best['doc']!.contains(i),
                     bestLabel: 'Lowest',
                   ),
                   _row(
                     'Bid deadline',
-                    Text(due),
+                    TrText(due),
                     best: best['time']!.contains(i),
                     bestLabel: 'Most time',
                   ),
@@ -391,17 +393,17 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
                     ),
                   _row(
                     'Requirements met',
-                    Text('$met of $total'),
+                    TrText('{met} of {total}', args: {'met': met, 'total': total}),
                     best: best['met']!.contains(i),
                   ),
                   _row(
                     'Location',
-                    Text(
+                    TrText(
                       t.subDepartment.isEmpty ? t.location : t.subDepartment,
                     ),
                   ),
-                  _row('Category', Text(t.category)),
-                  _row('Tender type', Text(t.type)),
+                  _row('Category', TrText(t.category)),
+                  _row('Tender type', TrText(t.type)),
                 ],
               ),
             ),
@@ -416,11 +418,11 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
                     onPressed: () => widget.onAsk(
                       quickQuestion(quickActions['Analyze Eligibility']!, t),
                     ),
-                    child: const Text('Analyze'),
+                    child: const TrText('Analyze'),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Details',
+                  tooltip: tr('Details'),
                   icon: const Icon(Icons.open_in_new),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
@@ -430,12 +432,12 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
                   ),
                 ),
                 IconButton(
-                  tooltip: saved ? 'Remove from saved' : 'Save',
+                  tooltip: saved ? tr('Remove from saved') : tr('Save'),
                   icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
                   onPressed: () => _toggleSaved(t),
                 ),
                 IconButton(
-                  tooltip: 'Remove from comparison',
+                  tooltip: tr('Remove from comparison'),
                   icon: const Icon(Icons.close),
                   onPressed: () => _c.removeCompare(t.id),
                 ),
@@ -475,8 +477,8 @@ class _PickerState extends State<_Picker> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Search by title or BID NO',
+              decoration: InputDecoration(
+                hintText: tr('Search by title or BID NO'),
                 prefixIcon: Icon(Icons.search),
                 isDense: true,
               ),
@@ -491,12 +493,12 @@ class _PickerState extends State<_Picker> {
                 return CheckboxListTile(
                   dense: true,
                   value: c.compareIds.contains(t.id),
-                  title: Text(
+                  title: TrText(
                     t.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  subtitle: Text('BID NO ${t.id} · ${t.match}% match'),
+                  subtitle: TrText('BID NO {id} · {match}% match', args: {'id': t.id, 'match': t.match}),
                   onChanged: (_) {
                     final msg = c.toggleCompare(t);
                     if (msg != null) widget.onMessage(msg);
@@ -510,7 +512,7 @@ class _PickerState extends State<_Picker> {
             padding: const EdgeInsets.all(12),
             child: FilledButton(
               onPressed: () => Navigator.pop(context),
-              child: Text('Done (${c.compareIds.length}/$maxCompare)'),
+              child: TrText('Done ({n}/{max})', args: {'n': c.compareIds.length, 'max': maxCompare}),
             ),
           ),
         ],

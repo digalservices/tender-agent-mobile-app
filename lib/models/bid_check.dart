@@ -2,6 +2,8 @@
 /// its report once it is done. The report is the same one the website's Analyze Tender page shows.
 library;
 
+import '../l10n/lang.dart';
+
 /// A requirement can get the bid rejected when it is this heavy and the bid is wrong or missing it.
 const riskWeight = 3;
 
@@ -87,12 +89,18 @@ class BidReport {
   };
 
   String get message {
-    var text = '$done of $total steps are done.';
+    var text = tr('{done} of {total} steps are done.', {
+      'done': done,
+      'total': total,
+    });
     if (problems > 0) {
-      text += ' $problems need fixing';
+      text += ' ';
       text += riskCount > 0
-          ? ', $riskCount of them can get the bid rejected.'
-          : '.';
+          ? tr('{n} need fixing, {risk} of them can get the bid rejected.', {
+              'n': problems,
+              'risk': riskCount,
+            })
+          : tr('{n} need fixing.', {'n': problems});
     }
     return text;
   }

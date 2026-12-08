@@ -1,3 +1,4 @@
+import '../l10n/lang.dart';
 /// Company profile fields and their checks - the same rules as the web app's profile page.
 const businessTypes = [
   'Private Limited',
@@ -85,7 +86,7 @@ List<String> validateCompany(Map<String, dynamic> v) {
   String s(String k) => (v[k] ?? '').toString();
   final errors = <String>[
     for (final e in requiredFields.entries)
-      if (s(e.key).isEmpty) '${e.value} is required.',
+      if (s(e.key).isEmpty) tr('{value} is required.', {'value': tr(e.value)}),
   ];
   if (s('gstin').isNotEmpty && !_gstin.hasMatch(s('gstin'))) {
     errors.add(

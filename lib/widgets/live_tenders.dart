@@ -6,6 +6,7 @@ import '../screens/tender_detail_screen.dart';
 import '../services/api_client.dart';
 import '../services/tenders_controller.dart';
 import 'tender_card.dart';
+import '../l10n/l10n.dart';
 
 const _pageSize = 10;
 const _anyTime = 'Any time';
@@ -106,7 +107,7 @@ class _LiveTendersViewState extends State<LiveTendersView> {
     } catch (e) {
       if (mounted && mine == _request) {
         setState(() {
-          _error = 'Could not load tenders: $e';
+          _error = tr('Could not load tenders: {e}', {'e': e});
           _loading = false;
         });
       }
@@ -134,13 +135,19 @@ class _LiveTendersViewState extends State<LiveTendersView> {
   /// One line saying which closing dates the search covers (so a changed "Closing within" is visible).
   String get _windowText {
     if (_due != null) {
-      return 'Bid deadline from ${_dmy(_due!.start)} to ${_dmy(_due!.end)}';
+      return tr('Bid deadline from {from} to {to}', {
+        'from': _dmy(_due!.start),
+        'to': _dmy(_due!.end),
+      });
     }
     final days = _dayOptions[_days]!;
-    if (_days == _anyTime || days >= 1000) return 'Closing: any date from today';
+    if (_days == _anyTime || days >= 1000) return tr('Closing: any date from today');
     final today = DateTime.now();
     final last = today.add(Duration(days: days));
-    return 'Closing between ${_dmy(today)} and ${_dmy(last)}';
+    return tr('Closing between {from} and {to}', {
+      'from': _dmy(today),
+      'to': _dmy(last),
+    });
   }
 
   /// How many filters differ from the defaults (the number on "Advanced filters").
@@ -179,7 +186,7 @@ class _LiveTendersViewState extends State<LiveTendersView> {
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(title),
+          title: TrText(title),
           contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
           content: SizedBox(
             width: double.maxFinite,
@@ -190,7 +197,7 @@ class _LiveTendersViewState extends State<LiveTendersView> {
                   CheckboxListTile(
                     dense: true,
                     value: chosen.contains(i),
-                    title: Text(i),
+                    title: TrText(i),
                     onChanged: (on) => setLocal(
                       () => on == true ? chosen.add(i) : chosen.remove(i),
                     ),
@@ -201,11 +208,11 @@ class _LiveTendersViewState extends State<LiveTendersView> {
           actions: [
             TextButton(
               onPressed: () => setLocal(chosen.clear),
-              child: const Text('Clear'),
+              child: const TrText('Clear'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, chosen),
-              child: const Text('Apply'),
+              child: const TrText('Apply'),
             ),
           ],
         ),
@@ -224,7 +231,7 @@ class _LiveTendersViewState extends State<LiveTendersView> {
         ? all
         : value.length <= 2
         ? value.join(', ')
-        : '${value.length} selected';
+        : tr('{length} selected', {'length': value.length});
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
@@ -237,11 +244,11 @@ class _LiveTendersViewState extends State<LiveTendersView> {
         },
         child: InputDecorator(
           decoration: InputDecoration(
-            labelText: label,
+            labelText: tr(label),
             isDense: true,
             suffixIcon: const Icon(Icons.arrow_drop_down),
           ),
-          child: Text(
+          child: TrText(
             summary,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -280,7 +287,7 @@ class _LiveTendersViewState extends State<LiveTendersView> {
         onTap: pick,
         child: InputDecorator(
           decoration: InputDecoration(
-            labelText: label,
+            labelText: tr(label),
             isDense: true,
             suffixIcon: value == null
                 ? const Icon(Icons.calendar_month)
@@ -293,7 +300,7 @@ class _LiveTendersViewState extends State<LiveTendersView> {
                     },
                   ),
           ),
-          child: Text(
+          child: TrText(
             value == null
                 ? 'Any date'
                 : '${_dmy(value.start)} - ${_dmy(value.end)}',
@@ -315,12 +322,12 @@ class _LiveTendersViewState extends State<LiveTendersView> {
       key: ValueKey('$label|$value|$enabled'),
       initialValue: value,
       isExpanded: true,
-      decoration: InputDecoration(labelText: label, isDense: true),
+      decoration: InputDecoration(labelText: tr(label), isDense: true),
       items: [
         for (final i in items)
           DropdownMenuItem(
             value: i,
-            child: Text(i, overflow: TextOverflow.ellipsis),
+            child: TrText(i, overflow: TextOverflow.ellipsis),
           ),
       ],
       onChanged: enabled
@@ -376,7 +383,7 @@ class _LiveTendersViewState extends State<LiveTendersView> {
         DateTime(now.year, now.month, now.day),
       ),
       _menuField('Sort by', _sorts, _sort, (v) => setState(() => _sort = v)),
-      Text(
+      TrText(
         'Department, category and value filters work on your matched tenders, on the Dashboard.',
         style: Theme.of(context).textTheme.bodySmall,
       ),
@@ -405,11 +412,11 @@ class _LiveTendersViewState extends State<LiveTendersView> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _searchNow(),
               decoration: InputDecoration(
-                hintText: 'Search all tenders, e.g. road construction',
+                hintText: tr('Search all tenders, e.g. road construction'),
                 prefixIcon: const Icon(Icons.search),
                 isDense: true,
                 suffixIcon: IconButton(
-                  tooltip: 'Search',
+                  tooltip: tr('Search'),
                   icon: const Icon(Icons.arrow_forward),
                   onPressed: _searchNow,
                 ),
@@ -423,18 +430,18 @@ class _LiveTendersViewState extends State<LiveTendersView> {
                 TextButton.icon(
                   onPressed: () => setState(() => _open = !_open),
                   icon: Icon(_open ? Icons.expand_less : Icons.filter_list),
-                  label: Text(
+                  label: TrText(
                     _activeCount > 0
-                        ? 'Advanced filters ($_activeCount)'
+                        ? tr('Advanced filters ({activeCount})', {'activeCount': _activeCount})
                         : 'Advanced filters',
                   ),
                 ),
                 const Spacer(),
                 if (_activeCount > 0 || _query.isNotEmpty)
-                  TextButton(onPressed: _reset, child: const Text('Reset')),
+                  TextButton(onPressed: _reset, child: const TrText('Reset')),
                 if (_open)
                   IconButton(
-                    tooltip: 'Close filters',
+                    tooltip: tr('Close filters'),
                     icon: const Icon(Icons.close),
                     onPressed: () => setState(() => _open = false),
                   ),
@@ -453,7 +460,7 @@ class _LiveTendersViewState extends State<LiveTendersView> {
                     child: TextButton.icon(
                       onPressed: () => setState(() => _open = false),
                       icon: const Icon(Icons.check),
-                      label: const Text('Show results'),
+                      label: const TrText('Show results'),
                     ),
                   ),
                 ],
@@ -463,13 +470,17 @@ class _LiveTendersViewState extends State<LiveTendersView> {
           Padding(
             key: _resultsKey,
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-            child: Text(
+            child: TrText(
               r == null
                   ? 'Searching tenders...'
                   : r.tenders.isEmpty
                   ? '0 tenders'
-                  : 'Showing ${(r.page - 1) * _pageSize + 1} to ${(r.page - 1) * _pageSize + r.tenders.length} of ${r.totalText} tenders'
-                        '${r.total >= 50000 ? ' (BidAssist counts up to 50,000)' : ''}'
+                  : '${tr('Showing {from} to {to} of {total} tenders', {
+                      'from': (r.page - 1) * _pageSize + 1,
+                      'to': (r.page - 1) * _pageSize + r.tenders.length,
+                      'total': r.totalText,
+                    })}'
+                        '${r.total >= 50000 ? tr(' (BidAssist counts up to 50,000)') : ''}'
                         '\n$_windowText',
               style: text.bodySmall,
             ),
@@ -487,9 +498,9 @@ class _LiveTendersViewState extends State<LiveTendersView> {
           padding: const EdgeInsets.all(24),
           child: Column(
             children: [
-              Text(_error!, textAlign: TextAlign.center),
+              TrText(_error!, textAlign: TextAlign.center),
               const SizedBox(height: 12),
-              FilledButton(onPressed: _load, child: const Text('Try again')),
+              FilledButton(onPressed: _load, child: const TrText('Try again')),
             ],
           ),
         ),
@@ -510,12 +521,12 @@ class _LiveTendersViewState extends State<LiveTendersView> {
           child: Row(
             children: [
               Expanded(
-                child: Text(
+                child: TrText(
                   _error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-              TextButton(onPressed: _load, child: const Text('Retry')),
+              TextButton(onPressed: _load, child: const TrText('Retry')),
             ],
           ),
         ),
@@ -523,7 +534,7 @@ class _LiveTendersViewState extends State<LiveTendersView> {
         const Padding(
           padding: EdgeInsets.all(32),
           child: Center(
-            child: Text(
+            child: TrText(
               'No tenders match this search. Try a shorter keyword, another state, or a longer closing window.',
               textAlign: TextAlign.center,
             ),
@@ -556,7 +567,7 @@ class _LiveTendersViewState extends State<LiveTendersView> {
   }
 
   void _toast(String msg) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: TrText(msg)));
 
   Widget _pager(LivePage r) {
     if (r.pages <= 1 && r.page <= 1) return const SizedBox.shrink();
@@ -564,16 +575,16 @@ class _LiveTendersViewState extends State<LiveTendersView> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton.outlined(
-          tooltip: 'Previous page',
+          tooltip: tr('Previous page'),
           onPressed: _loading || r.page <= 1 ? null : () => _goto(r.page - 1),
           icon: const Icon(Icons.chevron_left),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text('Page ${r.page} of ${r.pages}'),
+          child: TrText('Page {page} of {pages}', args: {'page': r.page, 'pages': r.pages}),
         ),
         IconButton.outlined(
-          tooltip: 'Next page',
+          tooltip: tr('Next page'),
           onPressed: _loading || r.page >= r.pages
               ? null
               : () => _goto(r.page + 1),
