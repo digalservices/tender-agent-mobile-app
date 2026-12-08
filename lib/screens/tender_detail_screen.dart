@@ -4,6 +4,7 @@ import '../models/tender.dart';
 import '../services/tender_files.dart';
 import '../services/tenders_controller.dart';
 import '../widgets/tender_card.dart';
+import '../l10n/l10n.dart';
 
 class TenderDetailScreen extends StatelessWidget {
   const TenderDetailScreen({
@@ -24,12 +25,12 @@ class TenderDetailScreen extends StatelessWidget {
         final text = Theme.of(context).textTheme;
         return Scaffold(
           appBar: AppBar(
-            title: Text('BID NO ${t.id}'),
+            title: TrText('BID NO {id}', args: {'id': t.id}),
             actions: [
               IconButton(
                 tooltip: controller.compareIds.contains(t.id)
-                    ? 'Remove from comparison'
-                    : 'Add to comparison',
+                    ? tr('Remove from comparison')
+                    : tr('Add to comparison'),
                 icon: Icon(
                   Icons.compare_arrows,
                   color: controller.compareIds.contains(t.id)
@@ -40,18 +41,18 @@ class TenderDetailScreen extends StatelessWidget {
                   final msg = controller.toggleCompare(t);
                   if (msg != null) {
                     ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(msg)));
+                        .showSnackBar(SnackBar(content: TrText(msg)));
                   }
                 },
               ),
               IconButton(
-                tooltip: saved ? 'Remove from saved' : 'Save',
+                tooltip: saved ? tr('Remove from saved') : tr('Save'),
                 icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
                 onPressed: () async {
                   final error = await controller.toggleSaved(t);
                   if (error != null && context.mounted) {
                     ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(error)));
+                        .showSnackBar(SnackBar(content: TrText(error)));
                   }
                 },
               ),
@@ -60,7 +61,7 @@ class TenderDetailScreen extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              Text(
+              TrText(
                 t.title,
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
               ),
@@ -69,8 +70,8 @@ class TenderDetailScreen extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  Pill('${t.match}% match', matchColor(t.match)),
-                  Pill('${t.risk} risk', riskColor(t.risk)),
+                  Pill(tr('{match}% match', {'match': t.match}), matchColor(t.match)),
+                  Pill(tr('{risk} risk', {'risk': tr(t.risk)}), riskColor(t.risk)),
                   if (t.isNew) const Pill('New', Colors.blue),
                   if (t.highValue) const Pill('High value', Colors.purple),
                   if (t.closingSoon) Pill('Closing soon', Colors.red.shade700),
@@ -94,15 +95,15 @@ class TenderDetailScreen extends StatelessWidget {
               ]),
               if (t.summary.isNotEmpty && t.summary != t.title) ...[
                 const SizedBox(height: 16),
-                Text(
+                TrText(
                   'Summary',
                   style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
-                Text(t.summary),
+                TrText(t.summary),
               ],
               const SizedBox(height: 16),
-              Text(
+              TrText(
                 'How well it fits your company',
                 style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
@@ -114,7 +115,7 @@ class TenderDetailScreen extends StatelessWidget {
                     children: [
                       SizedBox(
                         width: 100,
-                        child: Text(e.key, style: text.bodySmall),
+                        child: TrText(e.key, style: text.bodySmall),
                       ),
                       Expanded(
                         child: LinearProgressIndicator(
@@ -126,7 +127,7 @@ class TenderDetailScreen extends StatelessWidget {
                       ),
                       SizedBox(
                         width: 44,
-                        child: Text('  ${e.value}%', style: text.bodySmall),
+                        child: TrText('  ${e.value}%', style: text.bodySmall),
                       ),
                     ],
                   ),
@@ -148,10 +149,10 @@ class TenderDetailScreen extends StatelessWidget {
                               ? Colors.orange.shade800
                               : null),
                   ),
-                  title: Text(r.label),
+                  title: TrText(r.label),
                 ),
               const SizedBox(height: 8),
-              Text(
+              TrText(
                 'Common documents',
                 style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
@@ -163,13 +164,13 @@ class TenderDetailScreen extends StatelessWidget {
                     d.have ? Icons.check_box : Icons.check_box_outline_blank,
                     color: d.have ? Colors.green.shade700 : null,
                   ),
-                  title: Text(d.label),
+                  title: TrText(d.label),
                 ),
               if (t.link.isNotEmpty) ...[
                 const SizedBox(height: 8),
                 OutlinedButton.icon(
                   icon: Icon(isBidAssistLink(t.link) ? Icons.folder_zip : Icons.link),
-                  label: Text(
+                  label: TrText(
                     isBidAssistLink(t.link)
                         ? 'Tender documents'
                         : 'Copy tender documents link',
@@ -178,7 +179,7 @@ class TenderDetailScreen extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 16),
-              Text(
+              TrText(
                 'Match and risk are quick screening figures from your profile, not an eligibility check. '
                 'Bid documents, price bid and checklist come with the AI Analysis screen.',
                 style: text.bodySmall,
@@ -204,12 +205,12 @@ class TenderDetailScreen extends StatelessWidget {
                 children: [
                   SizedBox(
                     width: 100,
-                    child: Text(
+                    child: TrText(
                       r.$1,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
-                  Expanded(child: Text(r.$2)),
+                  Expanded(child: TrText(r.$2)),
                 ],
               ),
             ),

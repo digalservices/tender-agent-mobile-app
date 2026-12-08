@@ -9,6 +9,8 @@ import '../services/auth_service.dart';
 import '../services/company_service.dart';
 import '../widgets/asset_cards.dart';
 import 'documents_screen.dart';
+import '../l10n/l10n.dart';
+import '../widgets/language_picker.dart';
 
 /// Settings = account + company profile + tender-documents checklist (same data as the web app).
 class SettingsScreen extends StatefulWidget {
@@ -39,8 +41,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Could not load your company.\n${snap.error}',
+                  TrText(
+                    'Could not load your company.\n{error}',
+              args: {'error': snap.error},
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
@@ -48,7 +51,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onPressed: () => setState(
                       () => _company = _service.load(widget.user.uid),
                     ),
-                    child: const Text('Try again'),
+                    child: const TrText('Try again'),
                   ),
                 ],
               ),
@@ -86,19 +89,21 @@ class _SettingsBody extends StatelessWidget {
         Card(
           child: ListTile(
             leading: const Icon(Icons.account_circle_outlined),
-            title: Text(user.email ?? ''),
-            subtitle: const Text('Signed in'),
+            title: TrText(user.email ?? ''),
+            subtitle: const TrText('Signed in'),
             trailing: TextButton(
               onPressed: auth.signOut,
-              child: const Text('Log out'),
+              child: const TrText('Log out'),
             ),
           ),
         ),
         const SizedBox(height: 8),
+        const LanguageCard(),
+        const SizedBox(height: 8),
         _SectionTitle('Company details', Icons.apartment),
         _CompanyForm(uid: user.uid, service: service, company: company),
         const SizedBox(height: 16),
-        _SectionTitle('Tender documents checklist', Icons.checklist),
+        _SectionTitle('Tender documents checklist', Icons.done_all),
         _ChecklistCard(uid: user.uid, service: service, company: company),
         const SizedBox(height: 16),
         _SectionTitle('Documents', Icons.folder_outlined),
@@ -132,7 +137,7 @@ class _SectionTitle extends StatelessWidget {
       children: [
         Icon(icon, size: 22),
         const SizedBox(width: 8),
-        Text(
+        TrText(
           text,
           style: Theme.of(context).textTheme.titleMedium
               ?.copyWith(fontWeight: FontWeight.w700),
@@ -147,7 +152,7 @@ void _toast(BuildContext context, String message, {bool error = false}) {
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: TrText(message),
         backgroundColor: error ? Theme.of(context).colorScheme.error : null,
       ),
     );
@@ -261,7 +266,7 @@ class _CompanyFormState extends State<_CompanyForm> {
       await widget.service.saveDetails(widget.uid, details);
       if (mounted) _toast(context, 'Company details saved.');
     } catch (e) {
-      if (mounted) _toast(context, 'Could not save: $e', error: true);
+      if (mounted) _toast(context, tr('Could not save: {e}', {'e': e}), error: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -290,8 +295,8 @@ class _CompanyFormState extends State<_CompanyForm> {
         maxLength: rupees ? 13 : null,
         onChanged: rupees ? (_) => setState(() {}) : null,
         decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
+          labelText: tr(label),
+          hintText: hint == null ? null : tr(hint),
           counterText: rupees ? '' : null,
           helperText: rupees && rupeesInWords(_c[field]!.text).isNotEmpty
               ? '₹ ${rupeesInWords(_c[field]!.text)}'
@@ -316,12 +321,12 @@ class _CompanyFormState extends State<_CompanyForm> {
       child: DropdownButtonFormField<String>(
         initialValue: value,
         isExpanded: true,
-        decoration: InputDecoration(labelText: label),
+        decoration: InputDecoration(labelText: tr(label)),
         items: [
           for (final i in items)
             DropdownMenuItem(
               value: i,
-              child: Text(i, overflow: TextOverflow.ellipsis),
+              child: TrText(i, overflow: TextOverflow.ellipsis),
             ),
         ],
         onChanged: onChanged,
@@ -412,7 +417,7 @@ class _CompanyFormState extends State<_CompanyForm> {
             if (_errors.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
+                child: TrText(
                   _errors.map((e) => '• $e').join('\n'),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
@@ -429,7 +434,7 @@ class _CompanyFormState extends State<_CompanyForm> {
                       ),
                     )
                   : const Icon(Icons.save_outlined),
-              label: const Text('Save changes'),
+              label: const TrText('Save changes'),
             ),
           ],
         ),
@@ -474,7 +479,7 @@ class _ChecklistCardState extends State<_ChecklistCard> {
       );
       if (mounted) _toast(context, 'Checklist saved.');
     } catch (e) {
-      if (mounted) _toast(context, 'Could not save: $e', error: true);
+      if (mounted) _toast(context, tr('Could not save: {e}', {'e': e}), error: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -485,7 +490,7 @@ class _ChecklistCardState extends State<_ChecklistCard> {
     contentPadding: EdgeInsets.zero,
     controlAffinity: ListTileControlAffinity.leading,
     value: _ticked.contains(d.key),
-    title: Text(d.label),
+    title: TrText(d.label),
     onChanged: (on) =>
         setState(() => on == true ? _ticked.add(d.key) : _ticked.remove(d.key)),
   );
@@ -503,7 +508,7 @@ class _ChecklistCardState extends State<_ChecklistCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Do you have a registered company?', style: text.bodyMedium),
+            TrText('Do you have a registered company?', style: text.bodyMedium),
             RadioGroup<bool>(
               groupValue: _registered,
               onChanged: (v) => setState(() => _registered = v),
@@ -512,14 +517,14 @@ class _ChecklistCardState extends State<_ChecklistCard> {
                   Expanded(
                     child: RadioListTile<bool>(
                       value: true,
-                      title: Text('Yes'),
+                      title: TrText('Yes'),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
                   Expanded(
                     child: RadioListTile<bool>(
                       value: false,
-                      title: Text('No'),
+                      title: TrText('No'),
                       contentPadding: EdgeInsets.zero,
                     ),
                   ),
@@ -527,20 +532,21 @@ class _ChecklistCardState extends State<_ChecklistCard> {
               ),
             ),
             if (_registered == null)
-              Text('Answer this to see your checklist.', style: text.bodySmall)
+              TrText('Answer this to see your checklist.', style: text.bodySmall)
             else ...[
               const Divider(),
-              Text(
+              TrText(
                 'Common to all three categories',
                 style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
               for (final d in common) _tile(d),
-              Text(
-                '$commonReady of ${common.length} common documents ready.',
+              TrText(
+                '{ready} of {total} common documents ready.',
+                args: {'ready': commonReady, 'total': common.length},
                 style: text.bodySmall,
               ),
               const SizedBox(height: 16),
-              Text(
+              TrText(
                 'Category',
                 style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
               ),
@@ -551,7 +557,7 @@ class _ChecklistCardState extends State<_ChecklistCard> {
                 children: [
                   for (final name in categoryDocuments.keys)
                     ChoiceChip(
-                      label: Text(name),
+                      label: TrText(name),
                       selected: _category == name,
                       onSelected: (_) => setState(() => _category = name),
                     ),
@@ -560,19 +566,26 @@ class _ChecklistCardState extends State<_ChecklistCard> {
               const SizedBox(height: 8),
               for (final d in categoryDocuments[_category]!) _tile(d),
               const SizedBox(height: 8),
-              Text(
-                '$_category: ${progress.ready} of ${progress.total} documents ready (common + own).',
+              TrText(
+                '{category}: {ready} of {total} documents ready (common + own).',
+                args: {
+                  'category': tr(_category),
+                  'ready': progress.ready,
+                  'total': progress.total,
+                },
                 style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 4),
               if (progress.missing.isEmpty)
-                Text(
-                  'Everything for ${_category.toLowerCase()} tenders is ready.',
+                TrText(
+                  'Everything for {category} tenders is ready.',
+                  args: {'category': tr(_category).toLowerCase()},
                   style: TextStyle(color: Colors.green.shade700),
                 )
               else
-                Text(
-                  'Missing: ${progress.missing.join(', ')}',
+                TrText(
+                  'Missing: {items}',
+                  args: {'items': progress.missing.map((m) => tr(m)).join(', ')},
                   style: text.bodySmall,
                 ),
             ],
@@ -589,7 +602,7 @@ class _ChecklistCardState extends State<_ChecklistCard> {
                       ),
                     )
                   : const Icon(Icons.save_outlined),
-              label: const Text('Save checklist'),
+              label: const TrText('Save checklist'),
             ),
           ],
         ),

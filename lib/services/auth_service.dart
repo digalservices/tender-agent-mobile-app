@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
+import '../l10n/lang.dart';
 
 /// Account status stored by the web app in `companies/{uid}.status`.
 /// A new account is "pending" until an administrator sets it to "active" (the web app stores it in lower case).
@@ -61,7 +62,7 @@ class AuthService {
       throw AuthException(
         e.code == 'network-request-failed'
             ? 'Could not reach the server. Check your internet connection.'
-            : 'Could not sign you in (${e.code}). Please try again.',
+            : tr('Could not sign you in ({code}). Please try again.', {'code': e.code}),
       );
     }
   }
@@ -106,7 +107,7 @@ class AuthService {
       case 'weak-password':
         return 'The password is too weak. Use at least 8 characters.';
       default:
-        return 'Sign-in failed (${e.code}).';
+        return tr('Sign-in failed ({code}).', {'code': e.code});
     }
   }
 }

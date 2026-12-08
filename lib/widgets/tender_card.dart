@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/tender.dart';
 import '../theme.dart';
+import '../l10n/l10n.dart';
 
 Color riskColor(String risk) => switch (risk) {
   'Low' => Colors.green.shade700,
@@ -25,7 +26,7 @@ class Pill extends StatelessWidget {
       color: color.withAlpha(30),
       borderRadius: BorderRadius.circular(20),
     ),
-    child: Text(
+    child: TrText(
       text,
       style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
     ),
@@ -34,11 +35,11 @@ class Pill extends StatelessWidget {
 
 String dueText(Tender t) {
   final left = t.daysLeft;
-  if (t.deadline == null) return 'Due date not stated';
-  if (left == null) return 'Due ${t.deadline}';
-  if (left == 0) return 'Due today';
-  if (left == 1) return 'Due tomorrow';
-  return 'Due ${t.deadline} · $left days left';
+  if (t.deadline == null) return tr('Due date not stated');
+  if (left == null) return tr('Due {date}', {'date': t.deadline});
+  if (left == 0) return tr('Due today');
+  if (left == 1) return tr('Due tomorrow');
+  return tr('Due {date} · {n} days left', {'date': t.deadline, 'n': left});
 }
 
 /// One row of the tenders list: BID NO first, then title, authority, location, value, due date.
@@ -96,8 +97,9 @@ class TenderCard extends StatelessWidget {
                       color: AppColors.navy,
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: Text(
-                      'BID NO ${t.id}',
+                    child: TrText(
+                      'BID NO {id}',
+              args: {'id': t.id},
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -111,8 +113,8 @@ class TenderCard extends StatelessWidget {
                   if (onCompare != null)
                     IconButton(
                       tooltip: compared
-                          ? 'Remove from comparison'
-                          : 'Add to comparison',
+                          ? tr('Remove from comparison')
+                          : tr('Add to comparison'),
                       visualDensity: VisualDensity.compact,
                       icon: Icon(
                         Icons.compare_arrows,
@@ -121,7 +123,7 @@ class TenderCard extends StatelessWidget {
                       onPressed: onCompare,
                     ),
                   IconButton(
-                    tooltip: saved ? 'Remove from saved' : 'Save',
+                    tooltip: saved ? tr('Remove from saved') : tr('Save'),
                     visualDensity: VisualDensity.compact,
                     icon: Icon(
                       saved ? Icons.bookmark : Icons.bookmark_border,
@@ -133,7 +135,7 @@ class TenderCard extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: Text(
+                child: TrText(
                   t.title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
@@ -141,13 +143,13 @@ class TenderCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
+              TrText(
                 t.department,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: text.bodySmall,
               ),
-              Text(
+              TrText(
                 t.subDepartment.isEmpty ? t.location : t.subDepartment,
                 style: text.bodySmall,
               ),
@@ -159,20 +161,20 @@ class TenderCard extends StatelessWidget {
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
+                    TrText(
                       formatValueCr(t.valueCr),
                       style: text.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Text(
+                    TrText(
                       dueText(t),
                       style: text.bodySmall?.copyWith(
                         color: t.closingSoon ? Colors.red.shade700 : null,
                       ),
                     ),
-                    Pill('${t.match}% match', matchColor(t.match)),
-                    Pill('${t.risk} risk', riskColor(t.risk)),
+                    Pill(tr('{match}% match', {'match': t.match}), matchColor(t.match)),
+                    Pill(tr('{risk} risk', {'risk': tr(t.risk)}), riskColor(t.risk)),
                   ],
                 ),
               ),

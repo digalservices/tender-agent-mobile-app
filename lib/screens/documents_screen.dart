@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 
 import '../services/document_service.dart';
+import '../l10n/l10n.dart';
 
 /// The company's saved documents - the same files the web app shows under Documents.
 class DocumentsScreen extends StatefulWidget {
@@ -34,7 +35,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: TrText(message),
           backgroundColor: error ? Theme.of(context).colorScheme.error : null,
         ),
       );
@@ -48,7 +49,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         allowedExtensions: supportedExtensions,
       );
     } catch (e) {
-      _toast('Could not open the file picker: $e', error: true);
+      _toast(tr('Could not open the file picker: {e}', {'e': e}), error: true);
       return;
     }
     if (picked.isEmpty) return;
@@ -59,7 +60,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       final file = picked[i];
       setState(
         () =>
-            _uploading = 'Uploading ${i + 1} of ${picked.length}: ${file.name}',
+            _uploading = tr('Uploading {i} of {total}: {name}', {
+              'i': i + 1,
+              'total': picked.length,
+              'name': file.name,
+            }),
       );
       try {
         await _service.upload(
@@ -75,7 +80,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     if (!mounted) return;
     setState(() => _uploading = null);
     if (problems.isEmpty) {
-      _toast('Saved $done document${done == 1 ? '' : 's'}.');
+      _toast(
+        done == 1
+            ? tr('Saved 1 document.')
+            : tr('Saved {n} documents.', {'n': done}),
+      );
     } else {
       _toast(problems.join('\n'), error: true);
     }
@@ -100,11 +109,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       final result = await OpenFilex.open(path);
       if (result.type != ResultType.done)
         _toast(
-          'No app found to open ${d.name}. (${result.message})',
+          tr('No app found to open {name}. ({message})', {'name': d.name, 'message': result.message}),
           error: true,
         );
     } catch (e) {
-      _toast('Could not open ${d.name}: $e', error: true);
+      _toast(tr('Could not open {name}: {e}', {'name': d.name, 'e': e}), error: true);
     } finally {
       if (mounted) setState(() => _busy.remove(d.id));
     }
@@ -114,19 +123,20 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete document?'),
-        content: Text(
-          '${d.name} will be removed from your company documents. This cannot be undone.',
+        title: const TrText('Delete document?'),
+        content: TrText(
+          '{name} will be removed from your company documents. This cannot be undone.',
+          args: {'name': d.name},
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: const TrText('Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(90, 44)),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: const TrText('Delete'),
           ),
         ],
       ),
@@ -135,9 +145,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     setState(() => _busy.add(d.id));
     try {
       await _service.delete(widget.user.uid, d.id);
-      _toast('Deleted ${d.name}.');
+      _toast(tr('Deleted {name}.', {'name': d.name}));
     } catch (e) {
-      _toast('Could not delete ${d.name}: $e', error: true);
+      _toast(tr('Could not delete {name}: {e}', {'name': d.name, 'e': e}), error: true);
     } finally {
       if (mounted) setState(() => _busy.remove(d.id));
     }
@@ -159,7 +169,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       'Nov',
       'Dec',
     ];
-    return ' · uploaded ${t.day.toString().padLeft(2, '0')} ${months[t.month - 1]} ${t.year}';
+    return tr(' · uploaded {date}', {
+      'date':
+          '${t.day.toString().padLeft(2, '0')} ${months[t.month - 1]} ${t.year}',
+    });
   }
 
   Widget _wrap(Widget list) => widget.inline ? list : Expanded(child: list);
@@ -178,7 +191,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           child: FilledButton.icon(
             onPressed: _uploading == null ? _add : null,
             icon: const Icon(Icons.upload_file),
-            label: const Text('Add documents (PDF, DOCX, TXT, MD)'),
+            label: const TrText('Add documents (PDF, DOCX, TXT, MD)'),
           ),
         ),
         if (_uploading != null)
@@ -189,7 +202,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               children: [
                 const LinearProgressIndicator(),
                 const SizedBox(height: 4),
-                Text(_uploading!, style: Theme.of(context).textTheme.bodySmall),
+                TrText(_uploading!, style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
           ),
@@ -201,8 +214,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 return Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'Could not load your documents.\n${snap.error}',
+                    child: TrText(
+                      'Could not load your documents.\n{error}',
+              args: {'error': snap.error},
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -212,7 +226,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 return const Center(child: CircularProgressIndicator());
               final docs = snap.data!;
               if (docs.isEmpty) {
-                return const Center(child: Text('No documents saved yet.'));
+                return const Center(child: TrText('No documents saved yet.'));
               }
               return ListView.separated(
                 shrinkWrap: widget.inline,
@@ -231,12 +245,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     margin: EdgeInsets.zero,
                     child: ListTile(
                       leading: const Icon(Icons.description_outlined),
-                      title: Text(
+                      title: TrText(
                         d.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      subtitle: Text(
+                      subtitle: TrText(
                         '${formatSize(d.size)}${_date(d.uploadedAt)}',
                       ),
                       onTap: busy ? null : () => _open(d),
@@ -247,7 +261,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : IconButton(
-                              tooltip: 'Delete',
+                              tooltip: tr('Delete'),
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () => _delete(d),
                             ),

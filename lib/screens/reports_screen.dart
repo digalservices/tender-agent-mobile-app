@@ -9,6 +9,7 @@ import '../services/tenders_controller.dart';
 import '../theme.dart';
 import '../widgets/bars.dart';
 import '../widgets/tender_card.dart';
+import '../l10n/l10n.dart';
 
 enum _Report { market, pipeline, usage }
 
@@ -56,7 +57,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _usageError = e.message);
     } catch (e) {
-      if (mounted) setState(() => _usageError = 'Could not load the runs: $e');
+      if (mounted) setState(() => _usageError = tr('Could not load the runs: {e}', {'e': e}));
     }
   }
 
@@ -64,7 +65,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg),
+        content: TrText(msg),
         backgroundColor: error ? Colors.red.shade700 : null,
       ),
     );
@@ -79,7 +80,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     } on ApiException catch (e) {
       _toast(e.message, error: true);
     } catch (e) {
-      _toast('Could not download the report: $e', error: true);
+      _toast(tr('Could not download the report: {e}', {'e': e}), error: true);
     } finally {
       if (mounted) setState(() => _downloading = false);
     }
@@ -88,13 +89,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Reports')),
+      appBar: AppBar(title: const TrText('Reports')),
       body: ListenableBuilder(
         listenable: _c,
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text(
+            const TrText(
               'The tender market, your bid pipeline and agent usage - with Excel downloads',
             ),
             const SizedBox(height: 10),
@@ -103,7 +104,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
               children: [
                 for (final r in _Report.values)
                   ChoiceChip(
-                    label: Text(_labels[r]!),
+                    label: TrText(_labels[r]!),
                     selected: _tab == r,
                     onSelected: (_) {
                       setState(() => _tab = r);
@@ -131,7 +132,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
                     )
                   : const Icon(Icons.download),
-              label: Text('Download ${_labels[_tab]!.toLowerCase()} report'),
+              label: TrText('Download {name} report', args: {'name': tr(_labels[_tab]!).toLowerCase()}),
             ),
           ],
         ),
@@ -146,8 +147,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          Text(subtitle, style: const TextStyle(fontSize: 12)),
+          TrText(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          TrText(subtitle, style: const TextStyle(fontSize: 12)),
           const SizedBox(height: 8),
           child,
         ],
@@ -173,14 +174,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
     if (feed == null) {
       return [
         if (_c.error != null)
-          Text(_c.error!)
+          TrText(_c.error!)
         else
           const LinearProgressIndicator(),
       ];
     }
     final rows = feed.tenders;
     if (rows.isEmpty) {
-      return [Text('The ${feed.source} feed has no active tenders right now.')];
+      return [TrText('The {source} feed has no active tenders right now.', args: {'source': feed.source})];
     }
     final valued = rows.map((t) => t.valueCr).whereType<double>();
     final total = valued.fold<double>(0, (a, b) => a + b);
@@ -287,12 +288,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: Text(
+                title: TrText(
                   t.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                subtitle: Text(
+                subtitle: TrText(
                   '${t.department} · ${formatValueCr(t.valueCr)} · ${dueText(t)}',
                 ),
                 trailing: Pill('${t.match}%', matchColor(t.match)),
@@ -306,12 +307,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
   // ------------------------------------------------------------------ Bid pipeline
 
   List<Widget> _pipeline() {
-    if (_c.savedError != null) return [Text(_c.savedError!)];
+    if (_c.savedError != null) return [TrText(_c.savedError!)];
     if (!_c.savedLoaded) return [const LinearProgressIndicator()];
     final saved = _c.saved;
     if (saved.isEmpty) {
       return [
-        const Text(
+        const TrText(
           'No saved tenders yet - save tenders from the Tenders tab to build your bid pipeline.',
         ),
       ];
@@ -399,23 +400,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
         'Upcoming deadlines in your pipeline',
         'Open bids, soonest first',
         upcoming.isEmpty
-            ? const Text('No open bids with an upcoming deadline.')
+            ? const TrText('No open bids with an upcoming deadline.')
             : Column(
                 children: [
                   for (final i in upcoming)
                     ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: Text(
+                      title: TrText(
                         i.$2.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                      subtitle: Text(
-                        '${i.$1.status} · ${formatValueCr(i.$2.valueCr)}'
+                      subtitle: TrText(
+                        '${tr(i.$1.status)} · ${formatValueCr(i.$2.valueCr)}'
                         '${i.$1.note.isEmpty ? '' : ' · ${i.$1.note}'}',
                       ),
-                      trailing: Text('${i.$2.daysLeft} days'),
+                      trailing: TrText('{n} days', args: {'n': i.$2.daysLeft}),
                     ),
                 ],
               ),
@@ -428,8 +429,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
   List<Widget> _usage() {
     if (_usageError != null) {
       return [
-        Text(_usageError!),
-        TextButton(onPressed: _loadUsage, child: const Text('Try again')),
+        TrText(_usageError!),
+        TextButton(onPressed: _loadUsage, child: const TrText('Try again')),
       ];
     }
     final all = _runs;
@@ -442,7 +443,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     ];
     if (runs.isEmpty) {
       return [
-        const Text(
+        const TrText(
           'No agent runs yet - ask the AI agent something and it will show up here.',
         ),
       ];
@@ -528,7 +529,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
       _section(
         'AI tokens per day',
-        'Last $span days',
+        tr('Last {span} days', {'span': span}),
         DayBars(days: perDay, colors: const [AppColors.blue]),
       ),
     ];

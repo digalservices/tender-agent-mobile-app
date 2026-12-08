@@ -1,3 +1,5 @@
+import '../l10n/lang.dart';
+
 /// One scored tender from the backend (`GET /api/tenders`). The BID NO is the feed's reference number.
 class Tender {
   Tender({
@@ -203,9 +205,9 @@ String _trim(double v) =>
 
 /// "₹2.07 Crore" / "₹29,400" - the same wording as the web app.
 String formatValueCr(double? cr) {
-  if (cr == null) return 'Not stated';
-  if (cr >= 1) return '₹${_trim(cr)} Crore';
-  if (cr >= 0.01) return '₹${_trim(cr * 100)} Lakhs';
+  if (cr == null) return tr('Not stated');
+  if (cr >= 1) return tr('₹{n} Crore', {'n': _trim(cr)});
+  if (cr >= 0.01) return tr('₹{n} Lakhs', {'n': _trim(cr * 100)});
   final rupees = (cr * 1e7).round().toString();
   return '₹${rupees.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},')}';
 }

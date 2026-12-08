@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/tender.dart';
 import '../models/tender_filters.dart';
+import '../l10n/l10n.dart';
 
 /// "Search & Filter Tenders": a search box always on show, the rest under "Advanced filters".
 class FilterCard extends StatefulWidget {
@@ -80,7 +81,7 @@ class _FilterCardState extends State<FilterCard> {
         ? all
         : value.length <= 2
         ? value.join(', ')
-        : '${value.length} selected';
+        : tr('{length} selected', {'length': value.length});
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: InkWell(
@@ -90,11 +91,11 @@ class _FilterCardState extends State<FilterCard> {
         },
         child: InputDecorator(
           decoration: InputDecoration(
-            labelText: label,
+            labelText: tr(label),
             isDense: true,
             suffixIcon: const Icon(Icons.arrow_drop_down),
           ),
-          child: Text(
+          child: TrText(
             summary,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -117,14 +118,14 @@ class _FilterCardState extends State<FilterCard> {
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: Text(title),
+          title: TrText(title),
           contentPadding: const EdgeInsets.fromLTRB(0, 12, 0, 0),
           content: SizedBox(
             width: double.maxFinite,
             child: items.isEmpty
                 ? const Padding(
                     padding: EdgeInsets.all(24),
-                    child: Text('Nothing to choose from yet.'),
+                    child: TrText('Nothing to choose from yet.'),
                   )
                 : ListView(
                     shrinkWrap: true,
@@ -133,7 +134,7 @@ class _FilterCardState extends State<FilterCard> {
                         CheckboxListTile(
                           dense: true,
                           value: chosen.contains(i),
-                          title: Text(i),
+                          title: TrText(i),
                           onChanged: (on) => setLocal(
                             () => on == true ? chosen.add(i) : chosen.remove(i),
                           ),
@@ -144,11 +145,11 @@ class _FilterCardState extends State<FilterCard> {
           actions: [
             TextButton(
               onPressed: () => setLocal(chosen.clear),
-              child: const Text('Clear'),
+              child: const TrText('Clear'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, chosen),
-              child: const Text('Apply'),
+              child: const TrText('Apply'),
             ),
           ],
         ),
@@ -167,7 +168,7 @@ class _FilterCardState extends State<FilterCard> {
         onTap: () => _pickRange(value, onChanged),
         child: InputDecorator(
           decoration: InputDecoration(
-            labelText: label,
+            labelText: tr(label),
             isDense: true,
             suffixIcon: value == null
                 ? const Icon(Icons.calendar_month)
@@ -176,7 +177,7 @@ class _FilterCardState extends State<FilterCard> {
                     onPressed: () => onChanged(null),
                   ),
           ),
-          child: Text(value == null ? 'Any date' : _range(value)),
+          child: TrText(value == null ? 'Any date' : _range(value)),
         ),
       ),
     );
@@ -193,15 +194,15 @@ class _FilterCardState extends State<FilterCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            TrText(
               'Search & Filter Tenders',
               style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: _query,
-              decoration: const InputDecoration(
-                hintText: 'Search by keyword, tender ID...',
+              decoration: InputDecoration(
+                hintText: tr('Search by keyword, tender ID...'),
                 prefixIcon: Icon(Icons.search),
                 isDense: true,
               ),
@@ -212,15 +213,15 @@ class _FilterCardState extends State<FilterCard> {
                 TextButton.icon(
                   onPressed: () => setState(() => _open = !_open),
                   icon: Icon(_open ? Icons.expand_less : Icons.filter_list),
-                  label: Text(
+                  label: TrText(
                     f.advancedCount > 0
-                        ? 'Advanced filters (${f.advancedCount})'
+                        ? tr('Advanced filters ({advancedCount})', {'advancedCount': f.advancedCount})
                         : 'Advanced filters',
                   ),
                 ),
                 const Spacer(),
                 if (f.isActive)
-                  TextButton(onPressed: _reset, child: const Text('Reset')),
+                  TextButton(onPressed: _reset, child: const TrText('Reset')),
               ],
             ),
             if (_open) ...[
@@ -262,8 +263,8 @@ class _FilterCardState extends State<FilterCard> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Min (₹ Cr)',
+                        decoration: InputDecoration(
+                          labelText: tr('Min (₹ Cr)'),
                           isDense: true,
                         ),
                         onChanged: (v) =>
@@ -280,8 +281,8 @@ class _FilterCardState extends State<FilterCard> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Max (₹ Cr)',
+                        decoration: InputDecoration(
+                          labelText: tr('Max (₹ Cr)'),
                           isDense: true,
                         ),
                         onChanged: (v) =>
@@ -301,8 +302,9 @@ class _FilterCardState extends State<FilterCard> {
                 f.published,
                 (r) => _set(f.copyWith(published: r)),
               ),
-              Text(
-                'Minimum match score: ${f.minMatch}%',
+              TrText(
+                'Minimum match score: {n}%',
+          args: {'n': f.minMatch},
                 style: text.bodyMedium,
               ),
               Slider(

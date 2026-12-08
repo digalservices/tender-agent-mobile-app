@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/activity.dart';
 import '../services/api_client.dart';
 import 'bars.dart';
+import '../l10n/l10n.dart';
 
 /// The agent steps that are about tenders: (what the step starts with, what to call it).
 const _tenderSteps = <(String, String)>[
@@ -62,7 +63,7 @@ class _TenderActivityViewState extends State<TenderActivityView> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not load: $e');
+      if (mounted) setState(() => _error = tr('Could not load: {e}', {'e': e}));
     }
   }
 
@@ -98,9 +99,9 @@ class _TenderActivityViewState extends State<TenderActivityView> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_error!, textAlign: TextAlign.center),
+              TrText(_error!, textAlign: TextAlign.center),
               const SizedBox(height: 12),
-              FilledButton(onPressed: _load, child: const Text('Try again')),
+              FilledButton(onPressed: _load, child: const TrText('Try again')),
             ],
           ),
         ),
@@ -121,13 +122,16 @@ class _TenderActivityViewState extends State<TenderActivityView> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Text(
+          const TrText(
             'Tender source',
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
           ),
           const SizedBox(height: 4),
-          Text(
-            'In use now: ${s.source}${s.live ? ' - every active tender in India, searched live.' : '.'}',
+          TrText(
+            s.live
+                ? 'In use now: {source} - every active tender in India, searched live.'
+                : 'In use now: {source}.',
+            args: {'source': s.source},
           ),
           if (s.notice.isNotEmpty) _banner(s.notice, Colors.orange.shade800),
           const SizedBox(height: 12),
@@ -160,14 +164,14 @@ class _TenderActivityViewState extends State<TenderActivityView> {
             ],
           ),
           const SizedBox(height: 16),
-          const Text(
+          const TrText(
             'Latest tender activity',
             style: TextStyle(fontWeight: FontWeight.w700),
           ),
           if (events.isEmpty)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
-              child: Text(
+              child: TrText(
                 'No tender activity yet - it shows here after the agent searches or opens tenders.',
               ),
             ),
@@ -175,8 +179,8 @@ class _TenderActivityViewState extends State<TenderActivityView> {
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
-              title: Text(step, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text(
+              title: TrText(step, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: TrText(
                 '${_when(at)}${question.isEmpty ? '' : ' · $question'}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -216,7 +220,7 @@ class _TenderActivityViewState extends State<TenderActivityView> {
       border: Border.all(color: color.withValues(alpha: 0.5)),
       borderRadius: BorderRadius.circular(8),
     ),
-    child: Text(text, style: TextStyle(color: color)),
+    child: TrText(text, style: TextStyle(color: color)),
   );
 
   void _pickSource(TenderStatus s, String? v) {
@@ -248,17 +252,17 @@ class _TenderActivityViewState extends State<TenderActivityView> {
     final t = s.token;
     return [
       const Divider(height: 32),
-      const Text(
+      const TrText(
         'Tender source and connection (administrator)',
         style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
       ),
       const SizedBox(height: 8),
       if (!s.canSwitch)
-        const Text(
+        const TrText(
           'The browser source (BIDASSIST=true on the server) cannot be switched here.',
         )
       else ...[
-        const Text('Source for everyone'),
+        const TrText('Source for everyone'),
         RadioGroup<String>(
           groupValue: s.choice,
           onChanged: (v) => _pickSource(s, v),
@@ -268,7 +272,7 @@ class _TenderActivityViewState extends State<TenderActivityView> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 value: 'bidassist_api',
-                title: Text(
+                title: TrText(
                   'BidAssist - every active tender in India, 10 per page',
                 ),
               ),
@@ -276,18 +280,18 @@ class _TenderActivityViewState extends State<TenderActivityView> {
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 value: 'tenderdetail',
-                title: Text('TenderDetail - the feed of about 500 tenders'),
+                title: TrText('TenderDetail - the feed of about 500 tenders'),
               ),
             ],
           ),
         ),
         if (!s.haveTenderDetailKey)
-          const Text(
+          const TrText(
             'Add TENDERDETAIL_API_KEY on the server to let TenderDetail stand in when BidAssist is down.',
             style: TextStyle(fontSize: 12.5),
           ),
         const Divider(height: 28),
-        const Text(
+        const TrText(
           'BidAssist token - needed to download tender documents',
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
@@ -300,7 +304,9 @@ class _TenderActivityViewState extends State<TenderActivityView> {
           ),
           if (t.ok && t.daysLeft != null && t.daysLeft! <= 30)
             _banner(
-              'The BidAssist plan ends in ${t.daysLeft! < 0 ? 0 : t.daysLeft} days. Renew it, then paste the new token here.',
+              tr('The BidAssist plan ends in {n} days. Renew it, then paste the new token here.', {
+                'n': t.daysLeft! < 0 ? 0 : t.daysLeft,
+              }),
               Colors.orange.shade800,
             ),
         ],
@@ -309,9 +315,9 @@ class _TenderActivityViewState extends State<TenderActivityView> {
           controller: _token,
           obscureText: true,
           enabled: !_busy,
-          decoration: const InputDecoration(
-            labelText: 'New token',
-            hintText: 'Paste the X-OFB-TOKEN value',
+          decoration: InputDecoration(
+            labelText: tr('New token'),
+            hintText: tr('Paste the X-OFB-TOKEN value'),
             helperText:
                 'It is checked first and kept encrypted. It is never shown again.',
             isDense: true,
@@ -324,7 +330,7 @@ class _TenderActivityViewState extends State<TenderActivityView> {
           children: [
             FilledButton(
               onPressed: _busy ? null : _saveToken,
-              child: const Text('Save token'),
+              child: const TrText('Save token'),
             ),
             OutlinedButton(
               onPressed: _busy
@@ -333,7 +339,7 @@ class _TenderActivityViewState extends State<TenderActivityView> {
                       await _api.checkBidAssistToken();
                       return 'Checked just now.';
                     }),
-              child: const Text('Check now'),
+              child: const TrText('Check now'),
             ),
             if (t?.tokenFrom == 'saved in the app')
               OutlinedButton(
@@ -343,7 +349,7 @@ class _TenderActivityViewState extends State<TenderActivityView> {
                         await _api.removeBidAssistToken();
                         return 'The saved token was removed.';
                       }),
-                child: const Text('Remove saved token'),
+                child: const TrText('Remove saved token'),
               ),
           ],
         ),

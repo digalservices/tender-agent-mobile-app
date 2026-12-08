@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
+import '../l10n/lang.dart';
 import '../models/activity.dart';
 import '../models/bid_check.dart';
 import '../models/chat.dart';
@@ -31,6 +32,8 @@ class ApiClient {
     Duration timeout = const Duration(seconds: 60),
   }) async {
     final request = http.Request(method, Uri.parse('$apiBaseUrl$path'));
+    // Lets the server answer (for example the AI agent) in the language the person chose.
+    request.headers['Accept-Language'] = Lang.current.code;
     if (auth) {
       final token = await FirebaseAuth.instance.currentUser?.getIdToken();
       if (token == null) {
@@ -49,7 +52,7 @@ class ApiClient {
       );
     } catch (_) {
       throw ApiException(
-        'Could not reach the Tender Mitra server ($apiBaseUrl). Is it running?',
+        tr('Could not reach the Tender Mitra server ({apiBaseUrl}). Is it running?', {'apiBaseUrl': apiBaseUrl}),
       );
     }
     if (res.statusCode != 200) {
@@ -61,7 +64,7 @@ class ApiClient {
       } catch (_) {}
       final detail = decoded is Map ? decoded['detail'] : null;
       throw ApiException(
-        detail is String ? detail : 'Server error (${res.statusCode}).',
+        detail is String ? detail : tr('Server error ({statusCode}).', {'statusCode': res.statusCode}),
       );
     }
     return res;

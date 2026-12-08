@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/tender_agent_panel.dart';
 import '../widgets/tender_card.dart';
 import 'tender_detail_screen.dart';
+import '../l10n/l10n.dart';
 
 Color statusColor(String s) => switch (s) {
   'Preparing bid' => Colors.orange.shade800,
@@ -77,7 +78,7 @@ class _SavedScreenState extends State<SavedScreen> {
   void _toast(String? error) {
     if (error != null && mounted)
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+          .showSnackBar(SnackBar(content: TrText(error)));
   }
 
   Future<void> _editNote(SavedTender s) async {
@@ -85,25 +86,25 @@ class _SavedScreenState extends State<SavedScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Note'),
+        title: const TrText('Note'),
         content: TextField(
           controller: field,
           autofocus: true,
           minLines: 3,
           maxLines: 6,
-          decoration: const InputDecoration(
-            hintText: 'e.g. Need OEM letter, site visit on 10 Oct',
+          decoration: InputDecoration(
+            hintText: tr('e.g. Need OEM letter, site visit on 10 Oct'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: const TrText('Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(90, 44)),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Save note'),
+            child: const TrText('Save note'),
           ),
         ],
       ),
@@ -119,19 +120,20 @@ class _SavedScreenState extends State<SavedScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove from saved?'),
-        content: Text(
-          '$title\n\nYour status and note for this tender will be deleted.',
+        title: const TrText('Remove from saved?'),
+        content: TrText(
+          '{title}\n\nYour status and note for this tender will be deleted.',
+          args: {'title': title},
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: const TrText('Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(90, 44)),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Remove'),
+            child: const TrText('Remove'),
           ),
         ],
       ),
@@ -152,8 +154,9 @@ class _SavedScreenState extends State<SavedScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Could not load saved tenders.\n${c.savedError}',
+                  TrText(
+                    'Could not load saved tenders.\n{error}',
+              args: {'error': c.savedError},
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
@@ -162,7 +165,7 @@ class _SavedScreenState extends State<SavedScreen> {
                       minimumSize: const Size(160, 46),
                     ),
                     onPressed: c.retrySaved,
-                    child: const Text('Try again'),
+                    child: const TrText('Try again'),
                   ),
                 ],
               ),
@@ -181,12 +184,12 @@ class _SavedScreenState extends State<SavedScreen> {
                 children: [
                   const Icon(Icons.bookmarks_outlined, size: 48),
                   const SizedBox(height: 8),
-                  Text(
+                  TrText(
                     'No saved tenders yet',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  const TrText(
                     'Tap the bookmark on any tender to save it here and track your bid.',
                     textAlign: TextAlign.center,
                   ),
@@ -196,7 +199,7 @@ class _SavedScreenState extends State<SavedScreen> {
                       minimumSize: const Size(180, 48),
                     ),
                     onPressed: widget.onBrowse,
-                    child: const Text('Browse tenders'),
+                    child: const TrText('Browse tenders'),
                   ),
                 ],
               ),
@@ -243,8 +246,12 @@ class _SavedScreenState extends State<SavedScreen> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
-                        label: Text(
-                          '$s (${s == 'All' ? all.length : count(s)})',
+                        label: TrText(
+                          '{label} ({n})',
+                          args: {
+                            'label': tr(s),
+                            'n': s == 'All' ? all.length : count(s),
+                          },
                         ),
                         selected: _status == s,
                         onSelected: (_) => setState(() => _status = s),
@@ -255,14 +262,14 @@ class _SavedScreenState extends State<SavedScreen> {
             ),
             Row(
               children: [
-                const Text('Sort by'),
+                const TrText('Sort by'),
                 const SizedBox(width: 10),
                 DropdownButton<String>(
                   value: _sort,
                   underline: const SizedBox.shrink(),
                   items: [
                     for (final s in _sorts)
-                      DropdownMenuItem(value: s, child: Text(s)),
+                      DropdownMenuItem(value: s, child: TrText(s)),
                   ],
                   onChanged: (v) => setState(() => _sort = v ?? _sort),
                 ),
@@ -271,7 +278,7 @@ class _SavedScreenState extends State<SavedScreen> {
             if (shown.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(24),
-                child: Center(child: Text('No tenders marked $_status.')),
+                child: Center(child: TrText('No tenders marked {status}.', args: {'status': tr(_status)})),
               ),
             for (final s in shown) ...[
               _SavedCard(
@@ -311,7 +318,7 @@ class _SavedScreenState extends State<SavedScreen> {
               ),
               const SizedBox(height: 8),
             ],
-            Text(
+            TrText(
               'Saved in your account - the same list as on the website.',
               style: text.bodySmall,
             ),
@@ -338,7 +345,7 @@ class _Count extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
+        TrText(
           '$value',
           style: TextStyle(
             color: color,
@@ -347,7 +354,7 @@ class _Count extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Text(label, style: Theme.of(context).textTheme.bodySmall),
+        TrText(label, style: Theme.of(context).textTheme.bodySmall),
       ],
     ),
   );
@@ -404,8 +411,9 @@ class _SavedCard extends StatelessWidget {
                       color: AppColors.navy,
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: Text(
-                      'BID NO ${t.id}',
+                    child: TrText(
+                      'BID NO {id}',
+                    args: {'id': t.id},
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -421,13 +429,13 @@ class _SavedCard extends StatelessWidget {
                   ],
                   const Spacer(),
                   IconButton(
-                    tooltip: 'Saved - tap to remove',
+                    tooltip: tr('Saved - tap to remove'),
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.bookmark, color: AppColors.blue),
                     onPressed: onRemove,
                   ),
                   PopupMenuButton<String>(
-                    tooltip: 'More',
+                    tooltip: tr('More'),
                     onSelected: (v) {
                       switch (v) {
                         case 'ask':
@@ -443,12 +451,12 @@ class _SavedCard extends StatelessWidget {
                     itemBuilder: (_) => [
                       const PopupMenuItem(
                         value: 'ask',
-                        child: Text('Ask the AI agent'),
+                        child: TrText('Ask the AI agent'),
                       ),
                       if (live != null)
                         PopupMenuItem(
                           value: 'compare',
-                          child: Text(
+                          child: TrText(
                             compared
                                 ? 'Remove from comparison'
                                 : 'Add to compare',
@@ -456,12 +464,12 @@ class _SavedCard extends StatelessWidget {
                         ),
                       const PopupMenuItem(
                         value: 'note',
-                        child: Text('Add / edit note'),
+                        child: TrText('Add / edit note'),
                       ),
                       if (t.link.isNotEmpty)
                         PopupMenuItem(
                           value: 'link',
-                          child: Text(
+                          child: TrText(
                             isBidAssistLink(t.link)
                                 ? 'Tender documents'
                                 : 'Copy documents link',
@@ -473,7 +481,7 @@ class _SavedCard extends StatelessWidget {
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 8),
-                child: Text(
+                child: TrText(
                   t.title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
@@ -481,7 +489,7 @@ class _SavedCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              Text(
+              TrText(
                 t.department,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -495,22 +503,22 @@ class _SavedCard extends StatelessWidget {
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
+                    TrText(
                       formatValueCr(t.valueCr),
                       style: text.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Text(
+                    TrText(
                       saved.hasDeadlinePassed && live == null
-                          ? 'Closed ${t.deadline}'
+                          ? tr('Closed {deadline}', {'deadline': t.deadline})
                           : dueText(t),
                       style: text.bodySmall?.copyWith(
                         color: t.closingSoon ? Colors.red.shade700 : null,
                       ),
                     ),
-                    Pill('${t.match}% match', matchColor(t.match)),
-                    Pill('${t.risk} risk', riskColor(t.risk)),
+                    Pill(tr('{match}% match', {'match': t.match}), matchColor(t.match)),
+                    Pill(tr('{risk} risk', {'risk': tr(t.risk)}), riskColor(t.risk)),
                     if (t.category.isNotEmpty)
                       Pill(t.category, Colors.blueGrey),
                   ],
@@ -525,7 +533,7 @@ class _SavedCard extends StatelessWidget {
                     children: [
                       const Icon(Icons.sticky_note_2_outlined, size: 16),
                       const SizedBox(width: 6),
-                      Expanded(child: Text(saved.note, style: text.bodySmall)),
+                      Expanded(child: TrText(saved.note, style: text.bodySmall)),
                     ],
                   ),
                 ),
@@ -539,13 +547,13 @@ class _SavedCard extends StatelessWidget {
                       child: DropdownButtonFormField<String>(
                         initialValue: saved.status,
                         isDense: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Bid status',
+                        decoration: InputDecoration(
+                          labelText: tr('Bid status'),
                           isDense: true,
                         ),
                         items: [
                           for (final s in bidStatuses)
-                            DropdownMenuItem(value: s, child: Text(s)),
+                            DropdownMenuItem(value: s, child: TrText(s)),
                         ],
                         onChanged: (v) {
                           if (v != null && v != saved.status) onStatus(v);
@@ -558,7 +566,7 @@ class _SavedCard extends StatelessWidget {
                         minimumSize: const Size(0, 48),
                       ),
                       onPressed: onAnalyze,
-                      child: const Text('Analyze'),
+                      child: const TrText('Analyze'),
                     ),
                   ],
                 ),

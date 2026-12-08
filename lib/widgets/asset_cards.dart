@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
 import '../services/asset_service.dart';
+import '../l10n/l10n.dart';
 
 mixin _Say<T extends StatefulWidget> on State<T> {
   void _say(String message, {bool error = false}) {
@@ -14,7 +15,7 @@ mixin _Say<T extends StatefulWidget> on State<T> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: TrText(message),
           backgroundColor: error ? Theme.of(context).colorScheme.error : null,
         ),
       );
@@ -78,7 +79,7 @@ class _LetterheadCardState extends State<LetterheadCard>
         allowedExtensions: const ['docx', 'pdf'],
       );
     } catch (e) {
-      _say('Could not open the file picker: $e', error: true);
+      _say(tr('Could not open the file picker: {e}', {'e': e}), error: true);
       return;
     }
     if (file == null) return;
@@ -86,14 +87,14 @@ class _LetterheadCardState extends State<LetterheadCard>
     try {
       final data = await file.readAsBytes();
       if (data.length > maxAssetBytes)
-        throw ApiException('${file.name} is larger than 10 MB.');
+        throw ApiException(tr('{name} is larger than 10 MB.', {'name': file.name}));
       if (file.name.toLowerCase().endsWith('.pdf')) {
         // Only a PDF needs the server: turning its first page into a Word header/footer takes Python.
         await _api.saveLetterhead(file.name, data);
       } else {
         // A Word file goes straight into the database, like the website stores it.
         if (!looksLikeDocx(data)) {
-          throw "${file.name} isn't a Word file that can be opened. Save it as .docx and try again.";
+          throw tr("{name} isn't a Word file that can be opened. Save it as .docx and try again.", {'name': file.name});
         }
         await _assets.save(widget.uid, AssetKind.letterhead, file.name, data);
       }
@@ -115,7 +116,7 @@ class _LetterheadCardState extends State<LetterheadCard>
       setState(() => _info = Future.value(null));
       _say('Letterhead removed.');
     } catch (e) {
-      _say('Could not remove the letterhead: $e', error: true);
+      _say(tr('Could not remove the letterhead: {e}', {'e': e}), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -138,7 +139,7 @@ class _LetterheadCardState extends State<LetterheadCard>
               );
             }
             if (snap.hasError)
-              return Text('Could not load the letterhead.\n${snap.error}');
+              return TrText('Could not load the letterhead.\n{error}', args: {'error': snap.error});
             final info = snap.data;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,13 +151,14 @@ class _LetterheadCardState extends State<LetterheadCard>
                       Icons.check_circle,
                       color: Colors.green.shade700,
                     ),
-                    title: Text(info.name),
-                    subtitle: Text(
-                      '${_kb(info.size)} · Saved to your company profile. Every drafted bid document is exported onto it.',
+                    title: TrText(info.name),
+                    subtitle: TrText(
+                      '{size} · Saved to your company profile. Every drafted bid document is exported onto it.',
+            args: {'size': _kb(info.size)},
                     ),
                   )
                 else
-                  const Text(
+                  const TrText(
                     "Upload a Word or PDF file with your letterhead design. A PDF's first page is split into a "
                     'header band and a footer band automatically. Every drafted bid document is exported onto it.',
                   ),
@@ -164,7 +166,7 @@ class _LetterheadCardState extends State<LetterheadCard>
                 FilledButton.icon(
                   onPressed: _busy ? null : _upload,
                   icon: _busy ? _spinner() : const Icon(Icons.upload_file),
-                  label: Text(
+                  label: TrText(
                     info != null
                         ? 'Replace letterhead'
                         : 'Upload letterhead (.docx or .pdf)',
@@ -174,7 +176,7 @@ class _LetterheadCardState extends State<LetterheadCard>
                   TextButton.icon(
                     onPressed: _busy ? null : _remove,
                     icon: const Icon(Icons.delete_outline),
-                    label: const Text('Remove'),
+                    label: const TrText('Remove'),
                   ),
               ],
             );
@@ -199,7 +201,7 @@ class SignatureSealCard extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: Text(
+          child: TrText(
             "Upload the proprietor's signature, the authorised signatory's signature and the company seal as "
             'images (PNG, JPG or JPEG, ideally on a transparent or white background). On the Word file the '
             "authorised signatory's signature, name and the seal go at the bottom of every drafted page; the "
@@ -306,7 +308,7 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
         allowedExtensions: const ['png', 'jpg', 'jpeg'],
       );
     } catch (e) {
-      _say('Could not open the file picker: $e', error: true);
+      _say(tr('Could not open the file picker: {e}', {'e': e}), error: true);
       return;
     }
     if (file == null) return;
@@ -314,7 +316,7 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
     await _run(() async {
       final data = await picked.readAsBytes();
       if (!await isValidImage(data)) {
-        throw "${picked.name} isn't an image that can be opened. Use a PNG, JPG or JPEG and try again.";
+        throw tr("{name} isn't an image that can be opened. Use a PNG, JPG or JPEG and try again.", {'name': picked.name});
       }
       // Like the website, read the signatory's name from the picture (best effort - it can be corrected).
       var name = '';
@@ -332,7 +334,11 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
       );
       if (!mounted) return;
       _reload();
-      _say('${_cap(widget.label)} saved to your company profile.');
+      _say(
+        tr('{label} saved to your company profile.', {
+          'label': _cap(tr(widget.label)),
+        }),
+      );
     });
   }
 
@@ -357,7 +363,7 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
     _name.clear();
     if (!mounted) return;
     _reload();
-    _say('${_cap(widget.label)} removed.');
+    _say(tr('{label} removed.', {'label': _cap(tr(widget.label))}));
   });
 
   String _cap(String s) => s[0].toUpperCase() + s.substring(1);
@@ -381,19 +387,20 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
               );
             }
             if (snap.hasError)
-              return Text('Could not load the ${widget.label}.\n${snap.error}');
+              return TrText('Could not load the {label}.\n{error}', args: {'label': tr(widget.label), 'error': snap.error});
             final l = snap.data;
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
+                TrText(
                   widget.title,
                   style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 if (l == null)
-                  Text(
-                    'No ${widget.label} uploaded yet.',
+                  TrText(
+                    'No {label} uploaded yet.',
+              args: {'label': tr(widget.label)},
                     style: text.bodySmall,
                   )
                 else ...[
@@ -406,7 +413,7 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(
+                        child: TrText(
                           '${l.info.name} · ${_kb(l.info.size)}',
                           style: text.bodySmall,
                         ),
@@ -426,7 +433,7 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
                       child: Image.memory(l.bytes!, fit: BoxFit.contain),
                     )
                   else
-                    Text(
+                    TrText(
                       'This file was not fully uploaded - upload it again.',
                       style: text.bodySmall,
                     ),
@@ -436,10 +443,10 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
                       controller: _name,
                       textCapitalization: TextCapitalization.words,
                       decoration: InputDecoration(
-                        labelText: widget.nameLabel,
+                        labelText: tr(widget.nameLabel!),
                         helperText: _name.text.trim().isEmpty
-                            ? 'No name read yet - type the full name as it should print.'
-                            : 'Printed under the signature on the bid documents.',
+                            ? tr('No name read yet - type the full name as it should print.')
+                            : tr('Printed under the signature on the bid documents.'),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -448,14 +455,14 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
                         Expanded(
                           child: OutlinedButton(
                             onPressed: _busy ? null : () => _readAgain(l),
-                            child: const Text('Read from picture'),
+                            child: const TrText('Read from picture'),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: OutlinedButton(
                             onPressed: _busy ? null : _saveName,
-                            child: const Text('Save name'),
+                            child: const TrText('Save name'),
                           ),
                         ),
                       ],
@@ -466,17 +473,19 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
                 FilledButton.icon(
                   onPressed: _busy ? null : _upload,
                   icon: _busy ? _spinner() : const Icon(Icons.upload_file),
-                  label: Text(
+                  label: TrText(
                     l != null
-                        ? 'Replace ${widget.label}'
-                        : 'Upload ${widget.label} (PNG, JPG)',
+                        ? tr('Replace {label}', {'label': tr(widget.label)})
+                        : tr('Upload {label} (PNG, JPG)', {
+                            'label': tr(widget.label),
+                          }),
                   ),
                 ),
                 if (l != null)
                   TextButton.icon(
                     onPressed: _busy ? null : _remove,
                     icon: const Icon(Icons.delete_outline),
-                    label: const Text('Remove'),
+                    label: const TrText('Remove'),
                   ),
               ],
             );

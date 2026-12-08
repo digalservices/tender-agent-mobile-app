@@ -6,6 +6,7 @@ import '../services/tenders_controller.dart';
 import '../widgets/live_tenders.dart';
 import '../widgets/tender_card.dart';
 import 'tender_detail_screen.dart';
+import '../l10n/l10n.dart';
 
 const _filterLabels = {
   TenderFilter.all: 'All',
@@ -68,7 +69,7 @@ class _TendersScreenState extends State<TendersScreen> {
     final error = await widget.controller.toggleSaved(t);
     if (error != null && mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+          .showSnackBar(SnackBar(content: TrText(error)));
     }
   }
 
@@ -87,11 +88,11 @@ class _TendersScreenState extends State<TendersScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(c.error!, textAlign: TextAlign.center),
+                    TrText(c.error!, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
                     FilledButton(
                       onPressed: c.load,
-                      child: const Text('Try again'),
+                      child: const TrText('Try again'),
                     ),
                   ],
                 ),
@@ -119,15 +120,15 @@ class _TendersScreenState extends State<TendersScreen> {
                   child: TextButton.icon(
                     onPressed: () => setState(() => _matchedList = false),
                     icon: const Icon(Icons.travel_explore, size: 18),
-                    label: const Text('Search all tenders in India'),
+                    label: const TrText('Search all tenders in India'),
                   ),
                 ),
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: TextField(
-                decoration: const InputDecoration(
-                  hintText: 'Search BID NO, title, authority, place',
+                decoration: InputDecoration(
+                  hintText: tr('Search BID NO, title, authority, place'),
                   prefixIcon: Icon(Icons.search),
                   isDense: true,
                 ),
@@ -150,7 +151,7 @@ class _TendersScreenState extends State<TendersScreen> {
                         vertical: 8,
                       ),
                       child: ChoiceChip(
-                        label: Text(_filterLabels[f]!),
+                        label: TrText(_filterLabels[f]!),
                         selected: _filter == f,
                         onSelected: (_) => setState(() {
                           _filter = f;
@@ -164,7 +165,7 @@ class _TendersScreenState extends State<TendersScreen> {
             if (feed.notice.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: Text(
+                child: TrText(
                   feed.notice,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
@@ -173,8 +174,13 @@ class _TendersScreenState extends State<TendersScreen> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text(
-                  '${rows.length} of ${feed.tenders.length} tenders · best match first · ${feed.source}',
+                child: TrText(
+                  '{n} of {total} tenders · best match first · {source}',
+            args: {
+              'n': rows.length,
+              'total': feed.tenders.length,
+              'source': feed.source,
+            },
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -187,7 +193,7 @@ class _TendersScreenState extends State<TendersScreen> {
                         children: const [
                           Padding(
                             padding: EdgeInsets.all(32),
-                            child: Center(child: Text('No tenders match.')),
+                            child: Center(child: TrText('No tenders match.')),
                           ),
                         ],
                       )
@@ -201,8 +207,9 @@ class _TendersScreenState extends State<TendersScreen> {
                           if (i == visible.length) {
                             return TextButton(
                               onPressed: () => setState(() => _shown += 30),
-                              child: Text(
-                                'Show more (${rows.length - visible.length} left)',
+                              child: TrText(
+                                'Show more ({n} left)',
+                    args: {'n': rows.length - visible.length},
                               ),
                             );
                           }
@@ -216,7 +223,7 @@ class _TendersScreenState extends State<TendersScreen> {
                               final msg = c.toggleCompare(t);
                               if (msg != null) {
                                 ScaffoldMessenger.of(context)
-                                    .showSnackBar(SnackBar(content: Text(msg)));
+                                    .showSnackBar(SnackBar(content: TrText(msg)));
                               }
                             },
                             onTap: () => Navigator.of(context).push(
