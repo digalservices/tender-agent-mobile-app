@@ -2078,7 +2078,6 @@ class _LandingScreenState extends State<LandingScreen> {
           ),
           child: Stack(
             children: [
-              const Positioned.fill(child: BubbleLayer()),
               SafeArea(
                 child: CustomScrollView(
                   slivers: [
@@ -2091,15 +2090,18 @@ class _LandingScreenState extends State<LandingScreen> {
                           children: [
                             const Row(
                               children: [
-                                TrText(
-                                  'Tender Mitra',
-                                  style: TextStyle(
-                                    color: BidLight.ink,
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
+                                Expanded(
+                                  child: TrText(
+                                    'Tender Mitra',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: BidLight.ink,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
-                                Spacer(),
                                 LanguageToggle(),
                               ],
                             ),

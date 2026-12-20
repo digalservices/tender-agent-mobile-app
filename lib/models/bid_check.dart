@@ -187,3 +187,38 @@ class BidCheckStatus {
 
   String get stageWord => stageWords[stage] ?? stageWords[1]!;
 }
+
+/// Fix issues' payment, as the server (bid_check_api.py) reports it for the current check.
+class FixStatus {
+  FixStatus({
+    required this.hasReport,
+    required this.paid,
+    required this.priceText,
+    required this.configured,
+    required this.testMode,
+  });
+
+  final bool hasReport, paid, configured, testMode;
+  final String priceText;
+
+  factory FixStatus.fromJson(Map<String, dynamic> j) => FixStatus(
+    hasReport: j['has_report'] == true,
+    paid: j['paid'] == true,
+    priceText: '${j['price_text'] ?? ''}',
+    configured: j['configured'] == true,
+    testMode: j['test_mode'] == true,
+  );
+}
+
+/// The payment page the server made, or [paid] when this check was already paid for.
+class FixLink {
+  FixLink({required this.paid, required this.id, required this.url});
+  final bool paid;
+  final String id, url;
+
+  factory FixLink.fromJson(Map<String, dynamic> j) => FixLink(
+    paid: j['paid'] == true,
+    id: '${j['id'] ?? ''}',
+    url: '${j['url'] ?? ''}',
+  );
+}

@@ -10,6 +10,7 @@ import '../services/company_service.dart';
 import '../widgets/asset_cards.dart';
 import 'documents_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/confirm_logout.dart';
 import '../widgets/language_picker.dart';
 
 /// Settings = account + company profile + tender-documents checklist (same data as the web app).
@@ -92,7 +93,7 @@ class _SettingsBody extends StatelessWidget {
             title: TrText(user.email ?? ''),
             subtitle: const TrText('Signed in'),
             trailing: TextButton(
-              onPressed: auth.signOut,
+              onPressed: () => confirmLogout(context, auth.signOut),
               child: const TrText('Log out'),
             ),
           ),

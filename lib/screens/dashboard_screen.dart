@@ -1208,8 +1208,6 @@
 //   }
 // } 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 
@@ -1675,15 +1673,6 @@ class _StatTile extends StatelessWidget {
               ),
             ),
           ),
-          Positioned.fill(
-            child: _Bubbles(
-              count: 5,
-              minRadius: 4,
-              maxRadius: 11,
-              seed: seed * 11,
-              duration: Duration(seconds: 9 + seed),
-            ),
-          ),
           InkWell(
             onTap: onTap,
             child: Padding(
@@ -1729,125 +1718,6 @@ class _StatTile extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Soft bubbles that float slowly upwards and sway a little. Drawn behind the content; never takes a tap.
-class _Bubbles extends StatefulWidget {
-  const _Bubbles({
-    required this.count,
-    required this.minRadius,
-    required this.maxRadius,
-    required this.seed,
-    required this.duration,
-  });
-  final int count;
-  final double minRadius, maxRadius;
-  final int seed;
-
-  /// Time for one full loop of the slowest bubble.
-  final Duration duration;
-
-  @override
-  State<_Bubbles> createState() => _BubblesState();
-}
-
-class _Bubble {
-  const _Bubble(this.x, this.radius, this.speed, this.phase, this.sway);
-  final double x; // share of the width
-  final double radius;
-  final int speed; // whole number, so the loop has no jump
-  final double phase;
-  final double sway;
-}
-
-class _BubblesState extends State<_Bubbles>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: widget.duration,
-  );
-  late final List<_Bubble> _bubbles;
-
-  @override
-  void initState() {
-    super.initState();
-    final rnd = math.Random(widget.seed);
-    _bubbles = [
-      for (var i = 0; i < widget.count; i++)
-        _Bubble(
-          rnd.nextDouble(),
-          widget.minRadius +
-              rnd.nextDouble() * (widget.maxRadius - widget.minRadius),
-          1 + rnd.nextInt(2),
-          rnd.nextDouble(),
-          2 + rnd.nextDouble() * 6,
-        ),
-    ];
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // People who switch animations off in the phone settings get still bubbles.
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.stop();
-    } else if (!_controller.isAnimating) {
-      _controller.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: IgnorePointer(
-        child: CustomPaint(
-          painter: _BubblesPainter(_controller, _bubbles),
-          size: Size.infinite,
-        ),
-      ),
-    );
-  }
-}
-
-class _BubblesPainter extends CustomPainter {
-  _BubblesPainter(this.animation, this.bubbles) : super(repaint: animation);
-  final Animation<double> animation;
-  final List<_Bubble> bubbles;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final t = animation.value;
-    final fill = Paint()..color = Colors.white.withValues(alpha: 0.32);
-    final edge = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = Colors.white.withValues(alpha: 0.75);
-    final dot = Paint()..color = Colors.white.withValues(alpha: 0.9);
-    for (final b in bubbles) {
-      final p = (t * b.speed + b.phase) % 1.0;
-      final cy = size.height + b.radius - p * (size.height + 2 * b.radius);
-      final cx =
-          size.width * b.x +
-          math.sin((t * b.speed + b.phase) * 2 * math.pi) * b.sway;
-      final c = Offset(cx, cy);
-      canvas.drawCircle(c, b.radius, fill);
-      canvas.drawCircle(c, b.radius, edge);
-      canvas.drawCircle(
-        c.translate(-b.radius * 0.3, -b.radius * 0.35),
-        b.radius * 0.12,
-        dot,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _BubblesPainter old) => false;
 }
 
 /// Page buttons like  ‹ 1 2 3 4 5 … 100 ›.

@@ -4,6 +4,8 @@ import '../models/compare.dart';
 import '../models/tender.dart';
 import '../services/tenders_controller.dart';
 import '../theme.dart';
+import '../widgets/sky_app_bar.dart';
+import '../widgets/sky_card.dart';
 import '../widgets/tender_agent_panel.dart';
 import '../widgets/tender_card.dart';
 import 'tender_detail_screen.dart';
@@ -60,7 +62,7 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const TrText('Comparisons')),
+      appBar: const SkyAppBar(title: TrText('Comparisons')),
       body: ListenableBuilder(
         listenable: _c,
         builder: (context, _) {
@@ -94,9 +96,11 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              TrText(
-                'Put up to four tenders side by side and pick the one to bid on',
-                style: Theme.of(context).textTheme.bodyMedium,
+              SkyBlock(
+                child: TrText(
+                  'Put up to four tenders side by side and pick the one to bid on',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
@@ -175,11 +179,9 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
         '${n + 1}. "${t.title}" (ID ${t.id}, ${t.department})',
     ].join('\n');
     return [
-      Card(
-        color: const Color(0xFFEEF4FF),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
+      SkyBlock(
+        padding: const EdgeInsets.all(14),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Row(
@@ -220,7 +222,6 @@ class _ComparisonsScreenState extends State<ComparisonsScreen> {
                 label: const TrText('Ask AI for a detailed comparison'),
               ),
             ],
-          ),
         ),
       ),
       const SizedBox(height: 12),

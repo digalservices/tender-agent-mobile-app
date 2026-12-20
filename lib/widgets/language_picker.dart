@@ -1275,7 +1275,7 @@ class _LanguageOption extends StatelessWidget {
   }
 }
 
-/// Soft light-blue gradient with slowly rising bubbles.
+/// Soft light-blue gradient (no bubbles now).
 /// Wrap any screen's body in this to get the same look.
 class BubbleBackground extends StatelessWidget {
   const BubbleBackground({super.key, required this.child});
@@ -1295,7 +1295,6 @@ class BubbleBackground extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const BubbleLayer(),
           child,
         ],
       ),

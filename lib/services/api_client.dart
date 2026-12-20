@@ -9,6 +9,7 @@ import '../l10n/lang.dart';
 import '../models/activity.dart';
 import '../models/bid_check.dart';
 import '../models/chat.dart';
+import '../models/fix_flow.dart';
 import '../models/signup.dart';
 import '../models/tender.dart';
 
@@ -233,6 +234,142 @@ class ApiClient {
   Future<void> startBidCheck() => _send('POST', '/api/bid-check/start');
 
   Future<void> clearBidCheck() => _send('POST', '/api/bid-check/clear');
+
+  // ---------------------------------------------------------------- Fix issues: paying for it
+
+  /// The price and whether the current check is paid for.
+  Future<FixStatus> fixStatus() async =>
+      FixStatus.fromJson(await _send('GET', '/api/bid-check/fix'));
+
+  /// Makes the payment page for the current check (the server holds the Razorpay keys, never the phone).
+  Future<FixLink> fixPay() async =>
+      FixLink.fromJson(await _send('POST', '/api/bid-check/fix/pay'));
+
+  /// Asks the server to check a payment ([id] is the link from [fixPay]; none = just read what is saved).
+  Future<FixStatus> fixConfirm([String? id]) async => FixStatus.fromJson(
+    await _json('POST', '/api/bid-check/fix/confirm', {'id': id ?? ''}),
+  );
+
+  // ---------------------------------------------------------------- Fix issues: the form
+
+  Future<FixFlow> fixFlow() async =>
+      FixFlow.fromJson(await _send('GET', '/api/bid-check/fix/flow'));
+
+  /// Reads the bid and makes the form (runs on the server; poll [fixFlow] while it works).
+  Future<FixFlow> fixFlowStart() async =>
+      FixFlow.fromJson(await _send('POST', '/api/bid-check/fix/flow/start'));
+
+  /// Whose bid it is when the bid names another firm: 'own' (the saved company) or 'client'.
+  Future<FixFlow> fixFlowFirm(String firm) async =>
+      FixFlow.fromJson(await _json('POST', '/api/bid-check/fix/flow/firm', {'firm': firm}));
+
+  /// Keeps the typed details ({detail name: text, or rows for a list}).
+  Future<FixFlow> fixFlowValues(Map<String, Object> values) async =>
+      FixFlow.fromJson(await _json('PUT', '/api/bid-check/fix/flow/values', {'values': values}));
+
+  /// "Not now": forgets the progress of this fix.
+  Future<FixFlow> fixFlowReset() async =>
+      FixFlow.fromJson(await _send('POST', '/api/bid-check/fix/flow/reset'));
+
+  // ---------------------------------------------------------------- Fix issues: the papers
+
+  Future<List<SavedDoc>> fixSaved() async {
+    final res = await _send('GET', '/api/bid-check/fix/flow/saved');
+    return [for (final d in (res['saved'] as List?) ?? const []) SavedDoc.fromJson(d as Map<String, dynamic>)];
+  }
+
+  /// Uploads a file for paper [i] (the server saves it, reads its number and validity: it can take a while).
+  Future<FixFlow> fixPaperFile(int i, String name, Uint8List data) async => FixFlow.fromJson(
+    await _send(
+      'PUT',
+      '/api/bid-check/fix/flow/paper/$i/file?name=${Uri.encodeQueryComponent(name)}',
+      body: data,
+      timeout: const Duration(minutes: 3),
+    ),
+  );
+
+  Future<FixFlow> fixPaperSaved(int i, String id) async =>
+      FixFlow.fromJson(await _json('POST', '/api/bid-check/fix/flow/paper/$i/saved', {'id': id}));
+
+  Future<FixFlow> fixPaperNa(int i, bool on) async =>
+      FixFlow.fromJson(await _json('POST', '/api/bid-check/fix/flow/paper/$i/na', {'on': on}));
+
+  Future<FixFlow> fixPaperChange(int i) async =>
+      FixFlow.fromJson(await _send('POST', '/api/bid-check/fix/flow/paper/$i/change'));
+
+  Future<MatrixStart> fixMatrixStart(int i) async =>
+      MatrixStart.fromJson(await _send('GET', '/api/bid-check/fix/flow/paper/$i/matrix'));
+
+  Future<FixFlow> fixMatrixMake(int i, List<List<String>> rows) async => FixFlow.fromJson(
+    await _json('POST', '/api/bid-check/fix/flow/paper/$i/matrix', {'rows': rows}, timeout: const Duration(minutes: 2)),
+  );
+
+  // ---------------------------------------------------------------- Fix issues: save, Update my bid
+
+  Future<FixCheck> fixCheck() async => FixCheck.fromJson(await _send('GET', '/api/bid-check/fix/flow/check'));
+
+  Future<FixFlow> fixSave({bool anyway = false}) async =>
+      FixFlow.fromJson(await _json('POST', '/api/bid-check/fix/flow/save', {'anyway': anyway}));
+
+  Future<FixFlow> fixReopen() async => FixFlow.fromJson(await _send('POST', '/api/bid-check/fix/flow/reopen'));
+
+  Future<FixUpdate> fixUpdate() async => FixUpdate.fromJson(await _send('GET', '/api/bid-check/fix/flow/update'));
+
+  /// The bid's own file, given again when the app no longer holds it.
+  Future<FixUpdate> fixUpdateFile(String name, Uint8List data) async => FixUpdate.fromJson(
+    await _send(
+      'PUT',
+      '/api/bid-check/fix/flow/update/file?name=${Uri.encodeQueryComponent(name)}',
+      body: data,
+      timeout: const Duration(minutes: 3),
+    ),
+  );
+
+  Future<FixUpdate> fixUpdateWord(String file) async =>
+      FixUpdate.fromJson(await _json('POST', '/api/bid-check/fix/flow/update/word', {'file': file}));
+
+  Future<FixUpdate> fixUpdatePdf(String file, List<String> chosen) async => FixUpdate.fromJson(
+    await _json('POST', '/api/bid-check/fix/flow/update/pdf', {'file': file, 'chosen': chosen}),
+  );
+
+  /// The blanks the update had no detail for: {number as text: what was typed}.
+  Future<FixUpdate> fixUpdateLeft(Map<String, String> answers) async => FixUpdate.fromJson(
+    await _json('POST', '/api/bid-check/fix/flow/update/left', {'answers': answers}, timeout: const Duration(minutes: 2)),
+  );
+
+  Future<FixUpdate> fixUpdateReset() async =>
+      FixUpdate.fromJson(await _send('POST', '/api/bid-check/fix/flow/update/reset'));
+
+  Future<FixDownload> fixUpdateDownload() async {
+    final res = await _request('GET', '/api/bid-check/fix/flow/update/download', timeout: const Duration(minutes: 3));
+    return FixDownload(res.headers['x-file-name'] ?? 'bid', res.bodyBytes);
+  }
+
+  // ---------------------------------------------------------------- Fix issues: Create new bid
+
+  Future<FixNewBid> fixNewBid() async => FixNewBid.fromJson(await _send('GET', '/api/bid-check/fix/flow/newbid'));
+
+  Future<FixNewBid> fixNewBidCompany(Map<String, String> details) async =>
+      FixNewBid.fromJson(await _json('POST', '/api/bid-check/fix/flow/newbid/company', {'details': details}, timeout: const Duration(seconds: 90)));
+
+  /// A mobile-number account: the saved company details go to the administrator for approval (the step then is "waiting").
+  Future<FixNewBid> fixNewBidSend() async =>
+      FixNewBid.fromJson(await _send('POST', '/api/bid-check/fix/flow/newbid/send', timeout: const Duration(seconds: 90)));
+
+  /// Starts the drafting. The step is "papers" when papers must be given as files first (the form opens again).
+  Future<FixNewBid> fixNewBidStart() async =>
+      FixNewBid.fromJson(await _send('POST', '/api/bid-check/fix/flow/newbid/start', timeout: const Duration(minutes: 2)));
+
+  Future<FixNewBid> fixNewBidLeft(Map<String, String> answers) async => FixNewBid.fromJson(
+    await _json('POST', '/api/bid-check/fix/flow/newbid/left', {'answers': answers}, timeout: const Duration(minutes: 2)),
+  );
+
+  Future<FixNewBid> fixNewBidReset() async => FixNewBid.fromJson(await _send('POST', '/api/bid-check/fix/flow/newbid/reset'));
+
+  Future<FixDownload> fixNewBidDownload() async {
+    final res = await _request('GET', '/api/bid-check/fix/flow/newbid/download', timeout: const Duration(minutes: 5));
+    return FixDownload(res.headers['x-file-name'] ?? 'bid', res.bodyBytes);
+  }
 
   // ---------------------------------------------------------------- AI Analysis chat
 

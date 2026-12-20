@@ -20,7 +20,7 @@ class PhoneOtpException implements Exception {
 /// It runs on its own small Firebase app ("phone-otp") so that confirming the number does not sign the phone in
 /// as a different user; the real sign-in (the account of the number) is done afterwards with the server's token.
 class PhoneOtp {
-  PhoneOtp({FirebaseAuth? auth}) : _auth = auth;
+  PhoneOtp({this._auth});
 
   FirebaseAuth? _auth;
   String? _verificationId;

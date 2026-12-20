@@ -43,6 +43,9 @@ void main() {
   for (final (tenders, admin) in [(false, true), (true, true), (true, false)]) {
     testWidgets('back from Agent & Tender Activity (tenders: $tenders, admin: $admin)', (t) async {
       await t.binding.setSurfaceSize(const Size(400, 900));
+      // The bubbles never stop moving, so a test keeps them still (as a phone with animations off does).
+      t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
       await t.pumpWidget(
         MaterialApp(
           home: Builder(

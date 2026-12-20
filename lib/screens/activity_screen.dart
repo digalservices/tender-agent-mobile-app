@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/activity.dart';
 import '../services/api_client.dart';
 import '../widgets/bars.dart';
+import '../widgets/sky_app_bar.dart';
+import '../widgets/sky_card.dart';
 import '../widgets/tender_activity_view.dart';
 import '../widgets/tender_card.dart';
 import '../l10n/l10n.dart';
@@ -63,7 +65,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
+      appBar: SkyAppBar(
         title: const TrText('Agent & Tender Activity'),
         actions: [
           IconButton(
@@ -187,8 +189,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const TrText(
-            'Every question the AI agent worked on - what it searched, read and found',
+          const SkyBlock(
+            child: TrText(
+              'Every question the AI agent worked on - what it searched, read and found',
+            ),
           ),
           const SizedBox(height: 10),
           Wrap(

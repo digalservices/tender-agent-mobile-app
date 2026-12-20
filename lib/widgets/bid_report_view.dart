@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../models/bid_check.dart';
-import '../screens/landing_screen.dart';
 import '../l10n/l10n.dart';
+import '../theme.dart';
+
+const _line = Color(0xFFC9DDF3);
 
 /// The Bid Check report on a phone: the numbers, the groups, and each step with what is wrong and how to fix it
 /// (the same content as the website's Analyze Tender report). [onAgain] starts a new check.
 class BidReportView extends StatefulWidget {
-  const BidReportView({super.key, required this.report, required this.onAgain});
+  const BidReportView({super.key, required this.report, required this.onAgain, this.onBack, this.onFix});
   final BidReport report;
   final VoidCallback onAgain;
+
+  /// Opens Fix issues (pay, then fix). Not shown when null or when nothing needs fixing.
+  final VoidCallback? onFix;
+
+  /// Goes back to step one without clearing this result. Not shown when null.
+  final VoidCallback? onBack;
 
   @override
   State<BidReportView> createState() => _BidReportViewState();
@@ -38,7 +46,7 @@ class _BidReportViewState extends State<BidReportView> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: BidColors.line),
+        border: Border.all(color: _line),
       ),
       child: Column(
         children: [
@@ -54,7 +62,7 @@ class _BidReportViewState extends State<BidReportView> {
           TrText(
             label,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11, color: BidColors.muted),
+            style: const TextStyle(fontSize: 11, color: AppColors.muted),
           ),
         ],
       ),
@@ -72,7 +80,7 @@ class _BidReportViewState extends State<BidReportView> {
                 width: 92,
                 child: TrText(
                   label,
-                  style: const TextStyle(fontSize: 12, color: BidColors.muted),
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
               ),
               Expanded(child: TrText(text, style: const TextStyle(fontSize: 13.5))),
@@ -88,7 +96,7 @@ class _BidReportViewState extends State<BidReportView> {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: const BorderSide(color: BidColors.line),
+        side: const BorderSide(color: _line),
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -159,14 +167,36 @@ class _BidReportViewState extends State<BidReportView> {
         if (a.risky != b.risky) return a.risky ? -1 : 1;
         return (order[a.status] ?? 2).compareTo(order[b.status] ?? 2);
       });
+    final doneCount = r.steps.where((s) => s.status == 'done').length;
+    final problemCount = r.steps.length - doneCount;
     final color = _levelColor(r.level);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
+        Row(
+          children: [
+            if (widget.onBack != null)
+              TextButton.icon(
+                key: const ValueKey('report-back'),
+                onPressed: widget.onBack,
+                icon: const Icon(Icons.arrow_back, size: 18),
+                label: const TrText('Back'),
+              ),
+            const Spacer(),
+            FilledButton.tonalIcon(
+              key: const ValueKey('check-another-top'),
+              onPressed: widget.onAgain,
+              icon: const Icon(Icons.restart_alt, size: 18),
+              label: const TrText('Check another bid'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
         if (r.title.isNotEmpty)
           TrText(
             [r.title, if (r.authority.isNotEmpty) r.authority, if (r.closing.isNotEmpty) tr('closes {closing}', {'closing': r.closing})].join(' · '),
-            style: const TextStyle(color: BidColors.muted, fontSize: 13),
+            style: const TextStyle(color: AppColors.muted, fontSize: 13),
           ),
         const SizedBox(height: 10),
         Row(
@@ -199,7 +229,7 @@ class _BidReportViewState extends State<BidReportView> {
         const SizedBox(height: 4),
         const TrText(
           '"Rejection risks" are problems with a mandatory requirement - a bid with one of them can be rejected.',
-          style: TextStyle(color: BidColors.muted, fontSize: 12),
+          style: TextStyle(color: AppColors.muted, fontSize: 12),
         ),
         for (final w in r.warnings)
           Padding(
@@ -242,9 +272,15 @@ class _BidReportViewState extends State<BidReportView> {
           ),
         const SizedBox(height: 8),
         SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: TrText('Problems')),
-            ButtonSegment(value: true, label: TrText('All steps')),
+          segments: [
+            ButtonSegment(
+              value: false,
+              label: TrText('Problems ({n})', args: {'n': problemCount}),
+            ),
+            ButtonSegment(
+              value: true,
+              label: TrText('All steps ({n})', args: {'n': r.steps.length}),
+            ),
           ],
           selected: {_all},
           onSelectionChanged: (v) => setState(() => _all = v.first),
@@ -255,21 +291,39 @@ class _BidReportViewState extends State<BidReportView> {
             padding: EdgeInsets.all(12),
             child: TrText('Every step is done. Nothing to fix.'),
           ),
-        for (final s in shown) _stepCard(s),
+        for (final (i, s) in shown.indexed) ...[
+          // In "All steps" the done steps follow the problems, under their own heading.
+          if (_all && s.status == 'done' && (i == 0 || shown[i - 1].status != 'done'))
+            Padding(
+              key: const ValueKey('done-heading'),
+              padding: const EdgeInsets.only(top: 6, bottom: 8),
+              child: TrText(
+                'Done ({n})',
+                args: {'n': doneCount},
+                style: const TextStyle(
+                  color: Color(0xFF15803D),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+          _stepCard(s),
+        ],
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 6),
           child: TrText(
             'Checked from the text of your files, so it cannot tell whether a signature or stamp is genuine. It is a guide, not a guarantee.',
-            style: TextStyle(color: BidColors.muted, fontSize: 12),
+            style: TextStyle(color: AppColors.muted, fontSize: 12),
           ),
         ),
         const SizedBox(height: 6),
-        OutlinedButton.icon(
-          key: const ValueKey('check-another'),
-          onPressed: widget.onAgain,
-          icon: const Icon(Icons.restart_alt),
-          label: const TrText('Check another bid'),
-        ),
+        if (widget.onFix != null && r.problems > 0)
+          FilledButton.icon(
+            key: const ValueKey('fix-issues'),
+            onPressed: widget.onFix,
+            icon: const Icon(Icons.build_circle_outlined),
+            label: const TrText('Fix issues'),
+          ),
       ],
     );
   }

@@ -8,6 +8,8 @@ import '../services/file_open.dart';
 import '../services/tenders_controller.dart';
 import '../theme.dart';
 import '../widgets/bars.dart';
+import '../widgets/sky_app_bar.dart';
+import '../widgets/sky_card.dart';
 import '../widgets/tender_card.dart';
 import '../l10n/l10n.dart';
 
@@ -89,14 +91,16 @@ class _ReportsScreenState extends State<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const TrText('Reports')),
+      appBar: const SkyAppBar(title: TrText('Reports')),
       body: ListenableBuilder(
         listenable: _c,
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const TrText(
-              'The tender market, your bid pipeline and agent usage - with Excel downloads',
+            const SkyBlock(
+              child: TrText(
+                'The tender market, your bid pipeline and agent usage - with Excel downloads',
+              ),
             ),
             const SizedBox(height: 10),
             Wrap(

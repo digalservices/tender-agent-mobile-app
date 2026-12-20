@@ -9,24 +9,53 @@ import '../models/bid_check.dart';
 import '../services/api_client.dart';
 import '../theme.dart';
 import '../widgets/bid_report_view.dart';
-import 'landing_screen.dart';
+import '../widgets/confirm_logout.dart';
+import '../widgets/fix_issues_sheet.dart';
+import '../widgets/mitra_header.dart';
 import '../l10n/l10n.dart';
-import '../widgets/language_picker.dart';
 
 /// Kinds of file a tender or a bid can come in (the same list the website accepts).
 const bidFileTypes = [
   'zip', 'rar', '7z', 'pdf', 'docx', 'xlsx', 'xls', 'xlsm', 'txt', 'csv', 'html', 'htm',
 ];
 
+/// Colours of the Bid Check pages: the same soft blue look as the sign-in page.
+const _ink = AppColors.navy;
+const _muted = AppColors.muted;
+const _line = Color(0xFFC9DDF3);
+const _tint = Color(0xFFE6F0FC);
+const _cardBg = Color(0xF7FFFFFF);
+const _cardLine = Color(0xFFDCE9FB);
+
 /// What an account made with a mobile OTP sees: no menu, just the free Bid Check - add the tender, add your bid, check it,
 /// then the progress and the report. The check itself runs on the server (the same one the website's Analyze Tender page
 /// uses); the files wait there until "Check my bid".
 class BidCheckScreen extends StatefulWidget {
-  const BidCheckScreen({super.key, required this.onSignOut, this.api});
+  const BidCheckScreen({
+    super.key,
+    required this.onSignOut,
+    this.api,
+    this.bubbles = true,
+    this.embedded = false,
+    this.launch,
+    this.account,
+  });
   final VoidCallback onSignOut;
+
+  /// The phone number (or email) of the signed-in account, shown in the top row's account button.
+  final String? account;
 
   /// The server client; tests pass their own.
   final ApiClient? api;
+
+  /// Inside the signed-in app's tab bar: the app's own top bar is shown, so no "Tender Mitra / Sign out" header here.
+  final bool embedded;
+
+  /// Opens the payment page in the browser; tests pass their own.
+  final UrlLauncher? launch;
+
+  /// Whether the soft bubbles float on the page. Tests switch them off (they never stop moving).
+  final bool bubbles;
 
   @override
   State<BidCheckScreen> createState() => _BidCheckScreenState();
@@ -40,6 +69,8 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
   String? _error;
   String? _loadError;
   Timer? _timer;
+  bool _viewReport = false; // the last result is only shown when asked for, or when a check finishes here
+  bool _wasRunning = false;
   String _portal = 'Odisha e-procurement';
   final _tenderId = TextEditingController();
 
@@ -62,9 +93,13 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
     try {
       final s = await _api.bidCheck();
       if (!mounted) return;
+      // A check that was running here and has just finished opens its result by itself.
+      final finishedNow = _wasRunning && !s.running && s.report != null;
+      _wasRunning = s.running;
       setState(() {
         _status = s;
         _loadError = null;
+        if (finishedNow) _viewReport = true;
       });
       _timer?.cancel();
       if (s.running) {
@@ -157,6 +192,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
     setState(() {
       _step = 1;
       _error = null;
+      _viewReport = false;
     });
     await _refresh();
   }
@@ -168,7 +204,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
     child: TrText(
       text,
       style: const TextStyle(
-        color: BidColors.navy,
+        color: _ink,
         fontWeight: FontWeight.w700,
         fontSize: 15,
       ),
@@ -181,9 +217,9 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
           margin: const EdgeInsets.only(top: 8),
           padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
           decoration: BoxDecoration(
-            color: BidColors.field,
+            color: Colors.white,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: BidColors.line),
+            border: Border.all(color: _line),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,7 +228,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
                 child: TrText(
                   names.join('\n'),
                   key: ValueKey('$kind-files'),
-                  style: const TextStyle(fontSize: 13, color: BidColors.navy),
+                  style: const TextStyle(fontSize: 13, color: _ink),
                 ),
               ),
               IconButton(
@@ -211,9 +247,9 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
     icon: const Icon(Icons.upload_file),
     label: TrText(label),
     style: OutlinedButton.styleFrom(
-      foregroundColor: BidColors.navy,
+      foregroundColor: _ink,
       minimumSize: Size.fromHeight(52 * _k),
-      side: const BorderSide(color: BidColors.navy, width: 1.4),
+      side: const BorderSide(color: _ink, width: 1.4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ),
   );
@@ -230,11 +266,11 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
                 _step = 1;
                 _error = null;
               }),
-              icon: const Icon(Icons.arrow_back, size: 18, color: BidColors.brown),
-              label: const TrText('Back', style: TextStyle(color: BidColors.brown)),
+              icon: const Icon(Icons.arrow_back, size: 18, color: AppColors.blue),
+              label: const TrText('Back', style: TextStyle(color: AppColors.blue)),
             ),
           const Spacer(),
-          TrText('Step {n} of 2', args: {'n': step}, style: const TextStyle(color: BidColors.muted)),
+          TrText('Step {n} of 2', args: {'n': step}, style: const TextStyle(color: _muted)),
         ],
       ),
       ClipRRect(
@@ -242,22 +278,22 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
         child: LinearProgressIndicator(
           value: step / 2,
           minHeight: 6,
-          color: BidColors.brown,
-          backgroundColor: const Color(0xFFE3DCCB),
+          color: AppColors.blue,
+          backgroundColor: _cardLine,
         ),
       ),
       SizedBox(height: 14 * _k),
       TrText(
         heading,
         style: const TextStyle(
-          color: BidColors.navy,
+          color: _ink,
           fontSize: 26,
           fontWeight: FontWeight.w800,
           height: 1.15,
         ),
       ),
       SizedBox(height: 6 * _k),
-      TrText(sub, style: const TextStyle(color: BidColors.muted, fontSize: 15)),
+      TrText(sub, style: const TextStyle(color: _muted, fontSize: 15)),
     ],
   );
 
@@ -278,21 +314,36 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
   Widget _stepOne(BidCheckStatus s) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (s.report != null) ...[
+        OutlinedButton.icon(
+          key: const ValueKey('see-last'),
+          onPressed: () => setState(() => _viewReport = true),
+          icon: const Icon(Icons.assessment_outlined),
+          label: const TrText('See your last result'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.blue,
+            minimumSize: Size.fromHeight(46 * _k),
+            side: const BorderSide(color: AppColors.blue, width: 1.4),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        SizedBox(height: 12 * _k),
+      ],
       _stepHeader(1, 'Add the tender', 'From GeM, CPPP, Odisha e-procurement or any tender site.'),
       SizedBox(height: 14 * _k),
       Container(
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 14 * _k),
         decoration: BoxDecoration(
-          color: BidColors.field,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: BidColors.line),
+          border: Border.all(color: _line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const TrText(
               'Option A · Enter tender ID',
-              style: TextStyle(fontWeight: FontWeight.w700, color: BidColors.navy),
+              style: TextStyle(fontWeight: FontWeight.w700, color: _ink),
             ),
             SizedBox(height: 10 * _k),
             DropdownButtonFormField<String>(
@@ -313,30 +364,31 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
             SizedBox(height: 8 * _k),
             const TrText(
               'We fetch the NIT and every corrigendum.',
-              style: TextStyle(color: BidColors.muted, fontSize: 12.5),
+              style: TextStyle(color: _muted, fontSize: 12.5),
             ),
           ],
         ),
       ),
       const Padding(
         padding: EdgeInsets.symmetric(vertical: 10),
-        child: Center(child: TrText('or', style: TextStyle(color: BidColors.muted))),
+        child: Center(child: TrText('or', style: TextStyle(color: _muted))),
       ),
       const TrText(
         'Option B · Upload tender PDF',
-        style: TextStyle(fontWeight: FontWeight.w700, color: BidColors.navy),
+        style: TextStyle(fontWeight: FontWeight.w700, color: _ink),
       ),
       SizedBox(height: 8 * _k),
       _uploadButton('tender', 'Upload tender files'),
       SizedBox(height: 4 * _k),
-      const TrText('NIT, ATC and corrigenda', style: TextStyle(color: BidColors.muted, fontSize: 12.5)),
+      const TrText('NIT, ATC and corrigenda', style: TextStyle(color: _muted, fontSize: 12.5)),
       _fileList(s.tenderFiles, 'tender'),
       _errorText(),
       SizedBox(height: 16 * _k),
       FilledButton(
         key: const ValueKey('next'),
         style: FilledButton.styleFrom(
-          backgroundColor: BidColors.navy,
+          backgroundColor: AppColors.blue,
+          foregroundColor: Colors.white,
           minimumSize: Size.fromHeight(52 * _k),
         ),
         onPressed: _busy == null ? _next : null,
@@ -353,9 +405,9 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
       Container(
         padding: EdgeInsets.symmetric(horizontal: 12, vertical: 12 * _k),
         decoration: BoxDecoration(
-          color: BidColors.field,
+          color: Colors.white,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: BidColors.line),
+          border: Border.all(color: _line),
         ),
         child: Row(
           children: [
@@ -365,7 +417,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const TrText('Tender added', style: TextStyle(fontWeight: FontWeight.w700, color: BidColors.navy)),
+                  const TrText('Tender added', style: TextStyle(fontWeight: FontWeight.w700, color: _ink)),
                   TrText(
                     '{count} file(s) · {names}{more}',
                     args: {
@@ -375,7 +427,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
                           ? tr(' + {n} more', {'n': s.tenderFiles.length - 2})
                           : '',
                     },
-                    style: const TextStyle(color: BidColors.muted, fontSize: 12.5),
+                    style: const TextStyle(color: _muted, fontSize: 12.5),
                   ),
                 ],
               ),
@@ -386,31 +438,32 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
       _title('Upload bid files'),
       _uploadButton('bid', 'Upload bid files'),
       SizedBox(height: 4 * _k),
-      const TrText('PDF, scanned copies are fine', style: TextStyle(color: BidColors.muted, fontSize: 12.5)),
+      const TrText('PDF, scanned copies are fine', style: TextStyle(color: _muted, fontSize: 12.5)),
       _fileList(s.bidFiles, 'bid'),
       SizedBox(height: 14 * _k),
       Container(
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 14 * _k),
         decoration: BoxDecoration(
-          color: BidColors.navy,
+          color: _tint,
           borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: _line),
         ),
         child: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(Icons.lock_outline, color: BidColors.orange, size: 18),
+                Icon(Icons.lock_outline, color: AppColors.blue, size: 18),
                 SizedBox(width: 8),
                 Expanded(
-                  child: TrText('Your documents stay private', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  child: TrText('Your documents stay private', style: TextStyle(color: _ink, fontWeight: FontWeight.w700)),
                 ),
               ],
             ),
             SizedBox(height: 6),
             TrText(
               'Technical bid only. Never upload your price bid. Files are deleted after the check.',
-              style: TextStyle(color: BidColors.soft, fontSize: 13.5, height: 1.4),
+              style: TextStyle(color: _muted, fontSize: 13.5, height: 1.4),
             ),
           ],
         ),
@@ -420,8 +473,8 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
       FilledButton(
         key: const ValueKey('check'),
         style: FilledButton.styleFrom(
-          backgroundColor: BidColors.orange,
-          foregroundColor: BidColors.navy,
+          backgroundColor: AppColors.blue,
+          foregroundColor: Colors.white,
           minimumSize: Size.fromHeight(52 * _k),
         ),
         onPressed: _busy == null ? _check : null,
@@ -437,7 +490,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
       children: [
         TrText(
           'Analysing your bid...',
-          style: const TextStyle(color: BidColors.navy, fontSize: 24, fontWeight: FontWeight.w800),
+          style: const TextStyle(color: _ink, fontSize: 24, fontWeight: FontWeight.w800),
         ),
         SizedBox(height: 8 * _k),
         TrText(
@@ -448,25 +501,25 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
                 'time': '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}',
               },
           key: const ValueKey('progress-line'),
-          style: const TextStyle(color: BidColors.muted, fontSize: 15),
+          style: const TextStyle(color: _muted, fontSize: 15),
         ),
         SizedBox(height: 12 * _k),
         LinearProgressIndicator(
           value: (s.stage / 3) - 0.1,
           minHeight: 8,
-          color: BidColors.brown,
-          backgroundColor: const Color(0xFFE3DCCB),
+          color: AppColors.blue,
+          backgroundColor: _cardLine,
         ),
         SizedBox(height: 14 * _k),
         for (final line in s.steps)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: TrText(line, style: const TextStyle(color: BidColors.muted, fontSize: 13)),
+            child: TrText(line, style: const TextStyle(color: _muted, fontSize: 13)),
           ),
         SizedBox(height: 10 * _k),
         const TrText(
           'This takes a couple of minutes. You can close the app - the check keeps running and the result will be here when you come back.',
-          style: TextStyle(color: BidColors.muted, fontSize: 13),
+          style: TextStyle(color: _muted, fontSize: 13),
         ),
       ],
     );
@@ -477,8 +530,9 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
     child: Container(
       padding: EdgeInsets.fromLTRB(18, 14 * _k, 18, 20 * _k),
       decoration: BoxDecoration(
-        color: BidColors.cream,
-        borderRadius: BorderRadius.circular(20),
+        color: _cardBg,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: _cardLine),
       ),
       child: child,
     ),
@@ -497,7 +551,7 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
                 TrText(
                   _loadError!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: _ink),
                 ),
                 SizedBox(height: 12 * _k),
                 FilledButton(
@@ -509,16 +563,24 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
           ),
         );
       }
-      return const Center(child: CircularProgressIndicator(color: Colors.white));
+      return const Center(child: CircularProgressIndicator(color: AppColors.blue));
     }
     if (s.running) return _card(_progress(s));
-    if (s.report != null) {
+    if (s.report != null && _viewReport) {
       return Container(
-        decoration: const BoxDecoration(
-          color: AppColors.page,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        margin: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: _cardLine),
         ),
-        child: BidReportView(report: s.report!, onAgain: _again),
+        child: BidReportView(
+          report: s.report!,
+          onAgain: _again,
+          onBack: () => setState(() => _viewReport = false),
+          onFix: () => showFixIssuesSheet(context, api: _api, launch: widget.launch),
+        ),
       );
     }
     if (s.error.isNotEmpty) {
@@ -528,14 +590,14 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
           children: [
             const TrText(
               'The check could not finish',
-              style: TextStyle(color: BidColors.navy, fontSize: 22, fontWeight: FontWeight.w800),
+              style: TextStyle(color: _ink, fontSize: 22, fontWeight: FontWeight.w800),
             ),
             SizedBox(height: 10 * _k),
             TrText(s.error, key: const ValueKey('check-error'), style: const TextStyle(color: Color(0xFFB3261E))),
             SizedBox(height: 16 * _k),
             FilledButton(
               key: const ValueKey('try-again'),
-              style: FilledButton.styleFrom(backgroundColor: BidColors.navy),
+              style: FilledButton.styleFrom(backgroundColor: _ink),
               onPressed: _again,
               child: const TrText('Try again'),
             ),
@@ -564,58 +626,51 @@ class _BidCheckScreenState extends State<BidCheckScreen> {
           visualDensity: _k < 0.9 ? VisualDensity.compact : null,
         ),
         child: Scaffold(
-      backgroundColor: BidColors.navy,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
-              child: Row(
+          backgroundColor: Colors.transparent,
+          body: MitraBackground(
+            animated: widget.bubbles && !widget.embedded,
+            child: SafeArea(
+              child: Column(
                 children: [
-                  const Flexible(
-                    child: TrText(
-                      'Tender Agent',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
+                  if (!widget.embedded)
+                    MitraHeader(
+                      account: widget.account,
+                      onSignOut: () => confirmLogout(
+                        context,
+                        widget.onSignOut,
+                        afterOtp: true,
+                        checkRunning: _status?.running ?? false,
+                        account: widget.account == null ? null : prettyPhone(widget.account!),
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  const LanguageToggle(),
-                  TextButton(
-                    key: const ValueKey('sign-out'),
-                    onPressed: widget.onSignOut,
-                    child: const TrText('Sign out', style: TextStyle(color: BidColors.orange)),
-                  ),
+                  if (_busy != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                      child: Row(
+                        children: [
+                          const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.blue),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TrText(
+                              _busy!,
+                              key: const ValueKey('busy'),
+                              style: const TextStyle(color: _muted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Expanded(child: _body()),
                 ],
               ),
             ),
-            if (_busy != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: Row(
-                  children: [
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: BidColors.orange),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TrText(
-                        _busy!,
-                        key: const ValueKey('busy'),
-                        style: const TextStyle(color: BidColors.soft),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            Expanded(child: _body()),
-          ],
+          ),
         ),
       ),
-    ),
-    ),
     );
   }
 }

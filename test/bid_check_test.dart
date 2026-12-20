@@ -233,7 +233,7 @@
 //     testWidgets('step one asks for the tender files before moving on', (tester) async {
 //       phone(tester);
 //       final api = FakeApi();
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pumpAndSettle();
 //       expect(find.text('Add the tender'), findsOneWidget);
 //       expect(find.text('Menu'), findsNothing);
@@ -253,7 +253,7 @@
 //         ..status = BidCheckStatus.fromJson({
 //           'files': {'tender': ['nit.pdf'], 'bid': []},
 //         });
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pumpAndSettle();
 //       await tester.ensureVisible(find.byKey(const ValueKey('next')));
 //       await tester.tap(find.byKey(const ValueKey('next')));
@@ -273,7 +273,7 @@
 //         ..status = BidCheckStatus.fromJson({
 //           'files': {'tender': ['nit.pdf'], 'bid': ['bid.pdf']},
 //         });
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pumpAndSettle();
 //       await tester.ensureVisible(find.byKey(const ValueKey('next')));
 //       await tester.tap(find.byKey(const ValueKey('next')));
@@ -291,7 +291,7 @@
 //           'files': {'tender': [], 'bid': []},
 //           'running': true, 'stage': 2, 'elapsed': 65.0, 'steps': ['Finding what this tender requires'],
 //         });
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pump();
 //       await tester.pump(const Duration(milliseconds: 100));
 //       expect(find.text('Step 2 of 3 · finding what the tender requires · 1:05'), findsOneWidget);
@@ -305,7 +305,7 @@
 //           'files': {'tender': [], 'bid': []},
 //           'report': report(),
 //         });
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pumpAndSettle();
 //       expect(find.text('47%'), findsOneWidget);
 //       expect(find.text('Needs a lot of work. '), findsNothing); // it is one rich text with the message
@@ -331,7 +331,7 @@
 //           'files': {'tender': [], 'bid': []},
 //           'error': 'The files could not be read.',
 //         });
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pumpAndSettle();
 //       expect(find.text('The files could not be read.'), findsOneWidget);
 //       await tester.tap(find.byKey(const ValueKey('try-again')));
@@ -342,7 +342,7 @@
 //     testWidgets('Sign out is there', (tester) async {
 //       phone(tester);
 //       var out = false;
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: FakeApi(), onSignOut: () => out = true)));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: FakeApi(), bubbles: false, onSignOut: () => out = true)));
 //       await tester.pumpAndSettle();
 //       await tester.tap(find.byKey(const ValueKey('sign-out')));
 //       expect(out, isTrue);
@@ -619,7 +619,7 @@
 //     testWidgets('step one asks for the tender files before moving on', (tester) async {
 //       phone(tester);
 //       final api = FakeApi();
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pumpAndSettle();
 //       expect(find.text('Add the tender'), findsOneWidget);
 //       expect(find.text('Menu'), findsNothing);
@@ -639,7 +639,7 @@
 //         ..status = BidCheckStatus.fromJson({
 //           'files': {'tender': ['nit.pdf'], 'bid': []},
 //         });
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pumpAndSettle();
 //       await tester.ensureVisible(find.byKey(const ValueKey('next')));
 //       await tester.tap(find.byKey(const ValueKey('next')));
@@ -659,7 +659,7 @@
 //         ..status = BidCheckStatus.fromJson({
 //           'files': {'tender': ['nit.pdf'], 'bid': ['bid.pdf']},
 //         });
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pumpAndSettle();
 //       await tester.ensureVisible(find.byKey(const ValueKey('next')));
 //       await tester.tap(find.byKey(const ValueKey('next')));
@@ -677,7 +677,7 @@
 //           'files': {'tender': [], 'bid': []},
 //           'running': true, 'stage': 2, 'elapsed': 65.0, 'steps': ['Finding what this tender requires'],
 //         });
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pump();
 //       await tester.pump(const Duration(milliseconds: 100));
 //       expect(find.text('Step 2 of 3 · finding what the tender requires · 1:05'), findsOneWidget);
@@ -691,7 +691,7 @@
 //           'files': {'tender': [], 'bid': []},
 //           'report': report(),
 //         });
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pumpAndSettle();
 //       expect(find.text('47%'), findsOneWidget);
 //       expect(find.text('Needs a lot of work. '), findsNothing); // it is one rich text with the message
@@ -717,7 +717,7 @@
 //           'files': {'tender': [], 'bid': []},
 //           'error': 'The files could not be read.',
 //         });
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
 //       await tester.pumpAndSettle();
 //       expect(find.text('The files could not be read.'), findsOneWidget);
 //       await tester.tap(find.byKey(const ValueKey('try-again')));
@@ -728,7 +728,7 @@
 //     testWidgets('Sign out is there', (tester) async {
 //       phone(tester);
 //       var out = false;
-//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: FakeApi(), onSignOut: () => out = true)));
+//       await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: FakeApi(), bubbles: false, onSignOut: () => out = true)));
 //       await tester.pumpAndSettle();
 //       await tester.tap(find.byKey(const ValueKey('sign-out')));
 //       expect(out, isTrue);
@@ -744,6 +744,7 @@ import 'package:tender_agent_mobile/screens/bid_check_screen.dart';
 import 'package:tender_agent_mobile/screens/landing_screen.dart';
 import 'package:tender_agent_mobile/services/api_client.dart';
 import 'package:tender_agent_mobile/services/auth_service.dart';
+import 'package:tender_agent_mobile/widgets/mitra_header.dart';
 
 class FakeApi extends ApiClient {
   final calls = <String>[];
@@ -982,7 +983,7 @@ void main() {
     testWidgets('step one asks for the tender files before moving on', (tester) async {
       phone(tester);
       final api = FakeApi();
-      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
       await tester.pumpAndSettle();
       expect(find.text('Add the tender'), findsOneWidget);
       expect(find.text('Menu'), findsNothing);
@@ -1002,7 +1003,7 @@ void main() {
         ..status = BidCheckStatus.fromJson({
           'files': {'tender': ['nit.pdf'], 'bid': []},
         });
-      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('next')));
       await tester.tap(find.byKey(const ValueKey('next')));
@@ -1022,7 +1023,7 @@ void main() {
         ..status = BidCheckStatus.fromJson({
           'files': {'tender': ['nit.pdf'], 'bid': ['bid.pdf']},
         });
-      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.byKey(const ValueKey('next')));
       await tester.tap(find.byKey(const ValueKey('next')));
@@ -1040,7 +1041,7 @@ void main() {
           'files': {'tender': [], 'bid': []},
           'running': true, 'stage': 2, 'elapsed': 65.0, 'steps': ['Finding what this tender requires'],
         });
-      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Step 2 of 3 · finding what the tender requires · 1:05'), findsOneWidget);
@@ -1054,21 +1055,60 @@ void main() {
           'files': {'tender': [], 'bid': []},
           'report': report(),
         });
-      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
+      await tester.pumpAndSettle();
+      expect(find.text('47%'), findsNothing); // it opens on step one, not on the old result
+      expect(find.text('Add the tender'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('see-last')));
       await tester.pumpAndSettle();
       expect(find.text('47%'), findsOneWidget);
       expect(find.text('Needs a lot of work. '), findsNothing); // it is one rich text with the message
       expect(find.textContaining('Needs a lot of work.', findRichText: true), findsOneWidget);
       expect(find.text('Turnover proof'), findsOneWidget);
       expect(find.text('PSARA licence'), findsNothing); // done steps are hidden under "Problems"
-      await tester.tap(find.text('All steps'));
+      expect(find.byKey(const ValueKey('done-heading')), findsNothing);
+      await tester.tap(find.textContaining('All steps'));
       await tester.pumpAndSettle();
       expect(find.text('PSARA licence'), findsOneWidget);
-      await tester.scrollUntilVisible(find.byKey(const ValueKey('check-another')), 400,
-          scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)));
-      await tester.ensureVisible(find.byKey(const ValueKey('check-another')));
+      expect(find.byKey(const ValueKey('done-heading')), findsOneWidget);
+      expect(find.byKey(const ValueKey('check-another')), findsNothing); // the bottom one is Fix issues now
+      await tester.tap(find.byKey(const ValueKey('check-another-top')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('check-another')));
+      expect(api.calls, contains('clear'));
+    });
+
+    testWidgets('an account with a finished check opens on step one and can go back to the result', (tester) async {
+      phone(tester);
+      final api = FakeApi()
+        ..status = BidCheckStatus.fromJson({
+          'files': {'tender': [], 'bid': []},
+          'report': report(),
+        });
+      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
+      await tester.pumpAndSettle();
+      expect(find.text('Add the tender'), findsOneWidget);
+      expect(find.byKey(const ValueKey('see-last')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('see-last')));
+      await tester.pumpAndSettle();
+      expect(find.text('47%'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('report-back')));
+      await tester.pumpAndSettle();
+      expect(find.text('Add the tender'), findsOneWidget);
+      expect(api.calls, isNot(contains('clear'))); // going back keeps the result
+    });
+
+    testWidgets('Check another bid is at the top of the report too', (tester) async {
+      phone(tester);
+      final api = FakeApi()
+        ..status = BidCheckStatus.fromJson({
+          'files': {'tender': [], 'bid': []},
+          'report': report(),
+        });
+      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('see-last')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('check-another-top')));
       await tester.pumpAndSettle();
       expect(api.calls, contains('clear'));
     });
@@ -1080,7 +1120,7 @@ void main() {
           'files': {'tender': [], 'bid': []},
           'error': 'The files could not be read.',
         });
-      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, onSignOut: () {})));
+      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: api, bubbles: false, onSignOut: () {})));
       await tester.pumpAndSettle();
       expect(find.text('The files could not be read.'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('try-again')));
@@ -1091,10 +1131,77 @@ void main() {
     testWidgets('Sign out is there', (tester) async {
       phone(tester);
       var out = false;
-      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: FakeApi(), onSignOut: () => out = true)));
+      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: FakeApi(), bubbles: false, onSignOut: () => out = true)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('account-button')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('sign-out')));
+      await tester.pumpAndSettle();
+      expect(out, isFalse); // it asks first
+      await tester.tap(find.byKey(const ValueKey('logout-cancel')));
+      await tester.pumpAndSettle();
+      expect(out, isFalse);
+      await tester.tap(find.byKey(const ValueKey('account-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sign-out')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('logout-confirm')));
+      await tester.pumpAndSettle();
       expect(out, isTrue);
+    });
+
+    testWidgets('the account button shows which number is signed in, with Sign out under it', (tester) async {
+      phone(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: BidCheckScreen(api: FakeApi(), bubbles: false, onSignOut: () {}, account: '+918458066713'),
+      ));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('account-button')), findsOneWidget);
+      expect(find.text('+91 84580 66713'), findsNothing); // closed until it is tapped
+      expect(find.byKey(const ValueKey('sign-out')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('account-button')));
+      await tester.pumpAndSettle();
+      expect(find.text('Signed in'), findsOneWidget);
+      expect(find.text('+91 84580 66713'), findsOneWidget);
+      expect(find.byKey(const ValueKey('sign-out')), findsOneWidget);
+    });
+
+    testWidgets('without a known account the menu has only Sign out', (tester) async {
+      phone(tester);
+      await tester.pumpWidget(MaterialApp(home: BidCheckScreen(api: FakeApi(), bubbles: false, onSignOut: () {})));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('account-button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('account-info')), findsNothing);
+      expect(find.byKey(const ValueKey('sign-out')), findsOneWidget);
+    });
+
+    testWidgets('the Log out question names the account', (tester) async {
+      phone(tester);
+      await tester.pumpWidget(MaterialApp(
+        home: BidCheckScreen(api: FakeApi(), bubbles: false, onSignOut: () {}, account: '+918458066713'),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('account-button')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('sign-out')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('logout-dialog')), findsOneWidget);
+      expect(find.text('+91 84580 66713'), findsOneWidget);
+    });
+  });
+
+  group('the account number', () {
+    test('an Indian mobile number is shown in two groups of five', () {
+      expect(prettyPhone('+918458066713'), '+91 84580 66713');
+      expect(prettyPhone('+91 84580 66713'), '+91 84580 66713');
+      expect(prettyPhone('  +918458066713 '), '+91 84580 66713');
+    });
+
+    test('anything else is shown as it is', () {
+      expect(prettyPhone('+14155550123'), '+14155550123');
+      expect(prettyPhone('a@dummy.test'), 'a@dummy.test');
+      expect(prettyPhone('+91845806671'), '+91845806671'); // one digit short
     });
   });
 }

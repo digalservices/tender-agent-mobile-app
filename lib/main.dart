@@ -996,7 +996,10 @@ class _AuthGateState extends State<AuthGate> {
               );
             }
             if (status.data == AccountStatus.bidCheck) {
-              return BidCheckScreen(onSignOut: _auth.signOut);
+              return BidCheckScreen(
+                onSignOut: _auth.signOut,
+                account: (user.phoneNumber ?? '').isNotEmpty ? user.phoneNumber : user.email,
+              );
             }
             return HomeShell(user: user, auth: _auth);
           },
