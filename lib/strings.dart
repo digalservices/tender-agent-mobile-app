@@ -51,6 +51,15 @@ const _strings = <String, Map<String, String>>{
   },
   'continue': {'en': 'Continue', 'hi': 'जारी रखें'},
   'otpSentTo': {'en': 'OTP sent to {p}', 'hi': 'OTP भेजा गया: {p}'},
+  'resendIn': {'en': 'Resend in {s}', 'hi': 'दोबारा {s} में'},
+  'otpNoCode': {
+    'en': 'No code? Check the Spam or Blocked folder in your messages.',
+    'hi': 'कोड नहीं आया? अपने मैसेज के Spam या Blocked फ़ोल्डर में देखें।',
+  },
+  'errOtpLimit': {
+    'en': 'Too many tries. Please wait a little, or log in with email.',
+    'hi': 'बहुत ज़्यादा कोशिशें हो गईं। कुछ देर रुकें, या ईमेल से लॉग इन करें।',
+  },
   'welcomeBack': {
     'en': 'Welcome back. Just enter the OTP.',
     'hi': 'वापसी पर स्वागत है। बस OTP डालें।',

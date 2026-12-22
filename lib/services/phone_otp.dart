@@ -25,6 +25,7 @@ class PhoneOtp {
   FirebaseAuth? _auth;
   String? _verificationId;
   int? _resendToken;
+  String? _tokenFor; // the number [_resendToken] was given for: Firebase's resend ticket is good for that number only
 
   Future<FirebaseAuth> _phoneAuth() async {
     final ready = _auth;
@@ -43,7 +44,11 @@ class PhoneOtp {
 
   /// Firebase texts a 6-digit code to [phone] (with the country code: "+919876543210"). Asking again uses
   /// Firebase's resend token, so "Resend OTP" sends a new code to the same number.
-  Future<void> send(String phone) async {
+  ///
+  /// When the phone reads the SMS by itself (Android does this for the app's own SMS), [onAutoCode] is given the
+  /// 6 digits so the page can fill the code box. The code is still checked by Firebase only when the visitor
+  /// taps Continue.
+  Future<void> send(String phone, {void Function(String code)? onAutoCode}) async {
     if (kIsWeb) throw PhoneOtpException('errOtpService'); // the SMS check works in the phone app only
     final auth = await _phoneAuth();
     final done = Completer<void>();
@@ -51,15 +56,19 @@ class PhoneOtp {
       await auth.verifyPhoneNumber(
         phoneNumber: phone,
         timeout: const Duration(seconds: 60),
-        forceResendingToken: _resendToken,
-        // Some phones read the SMS by themselves; the typed code is still what is checked, so nothing to do here.
-        verificationCompleted: (_) {},
+        forceResendingToken: _tokenFor == phone ? _resendToken : null,
+        // Some phones read the SMS by themselves: the code is handed to the page, which fills the code box.
+        verificationCompleted: (credential) {
+          final code = credential.smsCode;
+          if (code != null && code.length == 6) onAutoCode?.call(code);
+        },
         verificationFailed: (e) {
           if (!done.isCompleted) done.completeError(PhoneOtpException(keyFor(e.code)));
         },
         codeSent: (id, token) {
           _verificationId = id;
           _resendToken = token;
+          _tokenFor = phone;
           if (!done.isCompleted) done.complete();
         },
         codeAutoRetrievalTimeout: (id) => _verificationId ??= id,
@@ -71,6 +80,14 @@ class PhoneOtp {
     } on FirebaseAuthException catch (e) {
       throw PhoneOtpException(keyFor(e.code));
     }
+  }
+
+  /// Forgets the code that was sent (and its resend ticket): the visitor changed the number, so the next "Send OTP"
+  /// starts again from nothing.
+  void forget() {
+    _verificationId = null;
+    _resendToken = null;
+    _tokenFor = null;
   }
 
   /// Checks the code the visitor typed. Returns Firebase's proof (an ID token) that this number was just confirmed.

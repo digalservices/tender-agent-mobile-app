@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
@@ -23,6 +25,7 @@ class AuthPage extends StatefulWidget {
     required this.onSignUp,
     this.api,
     this.phoneOtp,
+    this.now,
   });
   final AuthService auth;
   final VoidCallback onSignUp;
@@ -30,6 +33,9 @@ class AuthPage extends StatefulWidget {
 
   /// Sends and checks the OTP (Firebase Phone Authentication); tests pass their own.
   final PhoneOtp? phoneOtp;
+
+  /// The clock for the resend wait; tests pass their own.
+  final DateTime Function()? now;
 
   @override
   State<AuthPage> createState() => _AuthPageState();
@@ -51,10 +57,22 @@ class _AuthPageState extends State<AuthPage> {
   String? _sentTo;
   bool _returning = false;
 
+  // How often an OTP may be asked for (the same rules as the website): 30 seconds between two, and 4 in all (the
+  // first one and 3 resends) to one number in 10 minutes; then the visitor waits, or logs in with email.
+  static const _resendAfter = 30;
+  static const _maxSends = 4;
+  static const _sendWindow = 600;
+  final _sends = <String, int>{}; // number -> OTPs sent to it lately
+  final _lastSent = <String, DateTime>{}; // number -> when the last one was sent
+  Timer? _ticker; // draws the page once a second while a wait is on
+
   bool get _busy => _busyKey != null;
+
+  DateTime _now() => (widget.now ?? DateTime.now)();
 
   @override
   void dispose() {
+    _ticker?.cancel();
     _email.dispose();
     _password.dispose();
     _phone.dispose();
@@ -103,21 +121,95 @@ class _AuthPageState extends State<AuthPage> {
   }
 
   // ---------- mobile ----------
+  /// The number was edited: the code sent before belongs to the old number, so the page goes back to the start
+  /// (button "Send OTP", no "OTP sent to ..." line, no code box) and the old resend ticket is forgotten.
+  void _numberEdited(String _) {
+    _sms.forget();
+    setState(() {
+      _sentTo = null;
+      _returning = false;
+      _error = null;
+      _otp.clear();
+    });
+    _syncTicker();
+  }
+
+  /// The number typed, as its last 10 digits (so "+91 93480 27883" and "9348027883" are the same number).
+  String _numberKey() {
+    final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
+    return digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+  }
+
+  /// Seconds before an OTP may be asked for again: the 30 seconds after one was sent to this number, or, once it has
+  /// had [_maxSends] of them, 10 minutes after the last one. 0 when there is nothing to wait for.
+  int _waitFor(String key, {required bool sent}) {
+    final last = _lastSent[key];
+    if (last == null) return 0;
+    final since = _now().difference(last).inSeconds;
+    final limited = (_sends[key] ?? 0) >= _maxSends;
+    final gap = limited ? _sendWindow : (sent ? _resendAfter : 0);
+    final left = gap - since;
+    return left > 0 ? left : 0;
+  }
+
+  int _waitLeft() => _waitFor(_numberKey(), sent: _sentTo != null);
+
+  bool _limited() => (_sends[_numberKey()] ?? 0) >= _maxSends && _waitLeft() > 0;
+
+  String _clockText(int seconds) => seconds >= 60
+      ? '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}'
+      : '${seconds}s';
+
+  void _registerSend(String key) {
+    final now = _now();
+    final last = _lastSent[key];
+    if (last == null || now.difference(last).inSeconds >= _sendWindow) _sends[key] = 0;
+    _sends[key] = (_sends[key] ?? 0) + 1;
+    _lastSent[key] = now;
+  }
+
+  /// Draws the page again once a second while there is a wait (so the button counts down), and stops when it is over.
+  void _syncTicker() {
+    _ticker?.cancel();
+    _ticker = null;
+    if (_waitLeft() <= 0) return;
+    _ticker = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {});
+      if (_waitLeft() <= 0) timer.cancel();
+    });
+  }
+
   Future<void> _sendOtp() async {
+    if (_waitLeft() > 0) return; // (the button is off during the wait; this is only for safety)
+    final key = _numberKey();
+    final typed = _phone.text.trim();
     setState(() {
       _busyKey = 'sending';
       _error = null;
     });
     try {
       // The server only says whether the number is new (no SMS); Firebase itself texts the OTP, as on the website.
-      final info = await _api.checkPhone(_phone.text.trim());
-      await _sms.send(info.phone.replaceAll(' ', ''));
+      final info = await _api.checkPhone(typed);
+      await _sms.send(
+        info.phone.replaceAll(' ', ''),
+        onAutoCode: (code) {
+          // The phone read the SMS by itself: fill the code box (unless the number was changed meanwhile).
+          if (!mounted || _phone.text.trim() != typed) return;
+          setState(() => _otp.text = code);
+        },
+      );
       if (!mounted) return;
+      _registerSend(key);
       setState(() {
         _sentTo = info.phone;
         _returning = info.returning;
         _busyKey = null;
       });
+      _syncTicker();
     } on ApiException catch (e) {
       _fail(e.message);
     } on PhoneOtpException catch (e) {
@@ -338,6 +430,7 @@ class _AuthPageState extends State<AuthPage> {
           child: TextField(
             controller: _phone,
             enabled: !_busy,
+            onChanged: _numberEdited,
             keyboardType: TextInputType.phone,
             style: const TextStyle(fontSize: 15),
             decoration: _deco('+91 98765 43210'),
@@ -345,7 +438,7 @@ class _AuthPageState extends State<AuthPage> {
         ),
         const SizedBox(width: 10),
         OutlinedButton(
-          onPressed: _busy ? null : _sendOtp,
+          onPressed: (_busy || _waitLeft() > 0) ? null : _sendOtp,
           style: OutlinedButton.styleFrom(
             minimumSize: const Size(0, 46),
             padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -373,10 +466,24 @@ class _AuthPageState extends State<AuthPage> {
                     Text(t('sending')),
                   ],
                 )
-              : Text(_sentTo == null ? t('sendOtp') : t('resendOtp')),
+              : Text(
+                  _sentTo == null
+                      ? t('sendOtp')
+                      : (_waitLeft() > 0
+                            ? t('resendIn', {'s': _clockText(_waitLeft())})
+                            : t('resendOtp')),
+                ),
         ),
       ],
     ),
+    if (_limited())
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(
+          t('errOtpLimit'),
+          style: const TextStyle(fontSize: 12, color: Color(0xFFB45309)),
+        ),
+      ),
     // The code box, company name and Continue come only after "Send OTP" (as on the website).
     // The company name is asked only for a new number; a returning user just enters the code.
     if (_sentTo != null) ...[
@@ -395,6 +502,13 @@ class _AuthPageState extends State<AuthPage> {
         maxLength: 6,
         style: const TextStyle(fontSize: 15),
         decoration: _deco(t('otpHint')).copyWith(counterText: ''),
+      ),
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(
+          t('otpNoCode'),
+          style: const TextStyle(fontSize: 12, color: AppColors.muted),
+        ),
       ),
       if (_returning)
         Padding(
@@ -446,7 +560,7 @@ class _AuthPageState extends State<AuthPage> {
     // Roughly how tall the page is (in logical pixels) before and after the OTP is sent; on a short screen the
     // texts and gaps are made a little smaller (k) so the page fits without being scaled down as a whole.
     final needed = _mobile
-        ? (_sentTo == null ? 640.0 : (_returning ? 700.0 : 790.0))
+        ? (_sentTo == null ? 640.0 : (_returning ? 726.0 : 816.0))
         : 700.0;
     final k = (fullHeight / needed).clamp(0.8, 1.0).toDouble();
     return ValueListenableBuilder<AppLang?>(
