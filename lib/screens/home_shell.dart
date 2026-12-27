@@ -529,8 +529,10 @@ import 'saved_screen.dart';
 import 'settings_screen.dart';
 import 'tenders_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/closing_bell.dart';
 import '../widgets/confirm_logout.dart';
 import '../widgets/sky_app_bar.dart';
+import '../widgets/tender_agent_panel.dart';
 
 /// The signed-in app: bottom navigation mirroring the web app's sidebar.
 /// Each tab is a placeholder until its screen is built.
@@ -548,6 +550,13 @@ class _HomeShellState extends State<HomeShell> {
   late final TendersController _tenders = TendersController(widget.user.uid);
 
   final _chat = ChatController();
+
+  @override
+  void initState() {
+    super.initState();
+    // The bell needs the tender feed, whichever tab is open first (the tabs share this one load).
+    if (_tenders.feed == null) _tenders.load();
+  }
 
   @override
   void dispose() {
@@ -646,6 +655,18 @@ class _HomeShellState extends State<HomeShell> {
       appBar: SkyAppBar(
         title: TrText(title),
         actions: [
+          ClosingBell(
+            listenable: _tenders,
+            tenders: () => _tenders.feed?.tenders,
+            loading: () => _tenders.loading,
+            error: () => _tenders.error,
+            onRetry: _tenders.load,
+            enabled: !locked,
+            // A tender picked in the bell: analysed in the AI Analysis chat, like its "Analyze" button.
+            onOpen: (t) =>
+                _ask(quickQuestion(quickActions['Analyze Eligibility']!, t)),
+            onSeeAll: () => _openTenders(TenderFilter.closing),
+          ),
           PopupMenuButton<String>(
             tooltip: tr('More'),
             enabled: !locked,

@@ -49,6 +49,12 @@ class NbApi extends ApiClient {
   }
 
   @override
+  Future<FixFlow> fixFlowAskFirm() async {
+    calls.add('ask-firm');
+    return FixFlow.fromJson({'step': 'firm', 'bid_firm': 'Acme Traders', 'own_firm': 'Digal Solutions', 'current': 'client'});
+  }
+
+  @override
   Future<FixNewBid> fixNewBidReset() async {
     calls.add('reset');
     return _next();
@@ -59,7 +65,61 @@ class NbApi extends ApiClient {
     calls.add('download');
     return FixDownload('Bid_Documents_T9.docx', Uint8List.fromList([1, 2, 3, 4]));
   }
+
+  final choices = <Map<String, Object>>[]; // the file choices sent
+  Map<String, dynamic> made = {
+    'name': 'Bid_Files_T9.zip',
+    'ok': true,
+    'letters_pdf': true,
+    'rows': [
+      {'file': '1_Experience_Criteria_T9.pdf', 'line': '1_Experience_Criteria_T9.pdf - 2.0 MB, 12 pages', 'ok': true, 'note': ''},
+      {'file': '', 'line': 'NO PAPER for the box "Bidder Turnover"', 'ok': true, 'empty': true, 'note': 'NO PAPER'},
+    ],
+  };
+
+  @override
+  Future<FixNewBid> fixNewBidFiles(Map<String, Object> choice) async {
+    calls.add('files');
+    choices.add(choice);
+    return _next();
+  }
+
+  @override
+  Future<NewBidFilesMade> fixNewBidFilesPrepare() async {
+    calls.add('prepare');
+    return NewBidFilesMade.fromJson(made);
+  }
+
+  @override
+  Future<FixDownload> fixNewBidFilesDownload() async {
+    calls.add('files-download');
+    return FixDownload('Bid_Files_T9.zip', Uint8List.fromList([1, 2, 3, 4, 5, 6]));
+  }
 }
+
+Map<String, dynamic> _done({String mode = 'one', int mb = 10, int pages = 100, String pan = 'atc'}) => {
+  'step': 'done',
+  'ref': 'T-9',
+  'ask': [],
+  'by_hand': [],
+  'notes': [],
+  'files': {
+    'mode': mode,
+    'suggested': 'separate',
+    'mb': mb,
+    'pages': pages,
+    'boxes': ['Experience Criteria', 'Certificate (Requested in ATC)'],
+    'slots': [
+      {'key': 'exp', 'box': 'Experience Criteria'},
+      {'key': 'atc', 'box': 'Certificate (Requested in ATC)'},
+    ],
+    'papers': [
+      {'id': 'PAN|pan.pdf', 'title': 'PAN', 'file': 'pan.pdf', 'box': pan},
+      {'id': 'WO|wo.pdf', 'title': 'Work order', 'file': 'wo.pdf', 'box': 'exp'},
+    ],
+    'letters': 'Certificate (Requested in ATC)',
+  },
+};
 
 Widget _screen(NbApi api, {List<String>? saved, Future<void> Function()? openSettings}) => MaterialApp(
   key: UniqueKey(),
@@ -103,6 +163,92 @@ void main() {
     await t.tap(find.byKey(const ValueKey('nb-download')));
     await t.pumpAndSettle();
     expect(saved, ['Bid_Documents_T9.docx:4']);
+  });
+
+  group('one file or separate files', () {
+    testWidgets('one file: the Word download as before; choosing separate files is sent', (t) async {
+      phone(t);
+      final saved = <String>[];
+      final api = NbApi([_done(), _done(mode: 'separate')]);
+      await t.pumpWidget(_screen(api, saved: saved));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('nb-files-prepare')), findsNothing);
+      await t.tap(find.byKey(const ValueKey('nb-download')));
+      await t.pumpAndSettle();
+      expect(saved, ['Bid_Documents_T9.docx:4']);
+      await t.tap(find.byKey(const ValueKey('nb-files-separate')));
+      await t.pumpAndSettle();
+      expect(api.choices, [
+        {'mode': 'separate'},
+      ]);
+      expect(find.byKey(const ValueKey('nb-download')), findsNothing);
+      expect(find.byKey(const ValueKey('nb-files-boxes')), findsOneWidget);
+      expect(t.widget<TextField>(find.byKey(const ValueKey('nb-files-mb'))).controller!.text, '10');
+      expect(t.widget<TextField>(find.byKey(const ValueKey('nb-files-pages'))).controller!.text, '100');
+    });
+
+    testWidgets('prepare lists each file, then the zip is downloaded; a changed limit is sent first', (t) async {
+      phone(t);
+      final saved = <String>[];
+      final api = NbApi([_done(mode: 'separate'), _done(mode: 'separate', pages: 40)]);
+      await t.pumpWidget(_screen(api, saved: saved));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('nb-files-download')), findsNothing);
+      await t.enterText(find.byKey(const ValueKey('nb-files-pages')), '40');
+      await t.tap(find.byKey(const ValueKey('nb-files-prepare')));
+      await t.pumpAndSettle();
+      expect(api.choices, [
+        {'mb': 10, 'pages': 40},
+      ]);
+      expect(api.calls.skip(1), ['files', 'prepare']);
+      expect(find.text('1_Experience_Criteria_T9.pdf - 2.0 MB, 12 pages'), findsOneWidget);
+      expect(t.widget<Text>(find.byKey(const ValueKey('nb-files-row-1'))).style!.color, const Color(0xFFDC2626));
+      expect(find.byKey(const ValueKey('nb-files-over')), findsNothing);
+      await t.tap(find.byKey(const ValueKey('nb-files-download')));
+      await t.pumpAndSettle();
+      expect(saved, ['Bid_Files_T9.zip:6']);
+    });
+
+    testWidgets('a limit that is not a number is not sent', (t) async {
+      phone(t);
+      final api = NbApi([_done(mode: 'separate')]);
+      await t.pumpWidget(_screen(api));
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const ValueKey('nb-files-mb')), 'ten');
+      await t.tap(find.byKey(const ValueKey('nb-files-prepare')));
+      await t.pumpAndSettle();
+      expect(api.calls, ['state']);
+      expect(find.byKey(const ValueKey('nb-error')), findsOneWidget);
+    });
+
+    testWidgets('a paper moved to another box is sent with the others', (t) async {
+      phone(t);
+      final api = NbApi([_done(mode: 'separate'), _done(mode: 'separate', pan: 'exp')]);
+      await t.pumpWidget(_screen(api));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('nb-files-papers')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('nb-files-box-0')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Experience Criteria').last);
+      await t.pumpAndSettle();
+      expect(api.choices, [
+        {
+          'placing': {'PAN|pan.pdf': 'exp', 'WO|wo.pdf': 'exp'},
+        },
+      ]);
+    });
+
+    testWidgets('an older server without the choice shows only the Word download', (t) async {
+      phone(t);
+      final api = NbApi([
+        {'step': 'done', 'ref': 'T-9', 'ask': [], 'by_hand': [], 'notes': []},
+      ]);
+      await t.pumpWidget(_screen(api));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('nb-download')), findsOneWidget);
+      expect(find.byKey(const ValueKey('nb-files-one')), findsNothing);
+    });
   });
 
   testWidgets('gate: Open Settings opens Settings and the page checks again when it closes', (t) async {
@@ -248,6 +394,30 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('nb-client')), findsOneWidget);
     expect(find.byKey(const ValueKey('nb-create')), findsNothing);
+  });
+
+  testWidgets('a client firm bid can ask "whose bid is this" again: the page closes so the form opens again', (t) async {
+    phone(t);
+    final api = NbApi([{'step': 'client'}]);
+    bool? result;
+    await t.pumpWidget(MaterialApp(
+      key: UniqueKey(),
+      home: Builder(
+        builder: (c) => Scaffold(
+          body: TextButton(
+            key: const ValueKey('open'),
+            onPressed: () async => result = await Navigator.of(c).push<bool>(MaterialPageRoute<bool>(builder: (_) => FixNewBidScreen(api: api))),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await t.tap(find.byKey(const ValueKey('open')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('nb-change-firm')));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('ask-firm'));
+    expect(result, true);
   });
 
   testWidgets('the blanks left: typed answers and a yes / no are sent by their number', (t) async {

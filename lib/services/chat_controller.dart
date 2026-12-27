@@ -42,6 +42,7 @@ class ChatController extends ChangeNotifier {
       if (snap.replace) {
         messages = [...snap.messages];
         selected.clear();
+        sentForms.clear();
       } else {
         messages = [...messages, ...snap.messages];
       }
@@ -95,7 +96,24 @@ class ChatController extends ChangeNotifier {
   Future<String?> bid(String job, int index) {
     final refs = (selected[index] ?? {}).toList();
     // The ticks stay after a job starts (the user unticks them, or taps the X on the selection bar).
-    return _act(() => _api.chatBid(job, index, refs));
+    // Bid documents: this app shows the bidder's form first, so the server makes the form and drafts after it is sent.
+    return _act(() => _api.chatBid(job, index, refs, form: job == 'docs'));
+  }
+
+  /// The server calls of this chat, for the pages opened from it (the files of a drafted bid).
+  ApiClient get api => _api;
+
+  /// The forms sent from this phone since the chat was loaded (a message already here is not read again, so its
+  /// "sent" would stay false): message index.
+  final sentForms = <int>{};
+
+  /// The form under message [index] was sent: the drafting runs now, so the chat is read again until it is done.
+  Future<void> formSent(int index) async {
+    sentForms.add(index);
+    running = true;
+    label = label.isEmpty ? 'Working...' : label;
+    notifyListeners();
+    await _poll();
   }
 
   /// The message count when "Cancel" was tapped on a warning, so its buttons stay hidden.
@@ -122,7 +140,7 @@ class ChatController extends ChangeNotifier {
     return _act(
       () => _api.chatBid('${c['job']}', c['index'] as int, [
         '${c['ref']}',
-      ], force: true),
+      ], force: true, form: '${c['job']}' == 'docs'),
     );
   }
 

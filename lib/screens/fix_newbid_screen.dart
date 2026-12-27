@@ -38,6 +38,8 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
   bool _busy = false;
   Timer? _timer;
   final _fields = <String, TextEditingController>{};
+  final _mb = TextEditingController(), _pages = TextEditingController(); // the two limits of the separate files
+  NewBidFilesMade? _made; // the separate files last prepared (null after any change: prepare again)
 
   @override
   void initState() {
@@ -51,6 +53,8 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
     for (final c in _fields.values) {
       c.dispose();
     }
+    _mb.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
@@ -76,6 +80,11 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
       Navigator.of(context).pop(true);
       return;
     }
+    final f = n.files;
+    if (f != null) {
+      if (_mb.text.trim().isEmpty) _mb.text = '${f.mb}';
+      if (_pages.text.trim().isEmpty) _pages.text = '${f.pages}';
+    }
     setState(() => _n = n);
     _timer?.cancel();
     if (n.step == 'working') {
@@ -86,6 +95,22 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
           _take(n);
         }
       });
+    }
+  }
+
+  /// "Change whose bid this is": the question is asked again on the form page, which opens again.
+  Future<void> _changeFirm() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.api.fixFlowAskFirm();
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = _message(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -103,6 +128,201 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// A change of the file choice (the mode, a paper moved): kept on the server; the files must be prepared again.
+  Future<void> _choose(Map<String, Object> choice) async {
+    setState(() => _made = null);
+    await _run(() => widget.api.fixNewBidFiles(choice));
+  }
+
+  Future<void> _prepare(NewBidFiles f) async {
+    final mb = int.tryParse(_mb.text.trim()), pages = int.tryParse(_pages.text.trim());
+    if (mb == null || mb < 1 || pages == null || pages < 1) {
+      setState(() => _error = tr('Type the two limits as numbers.'));
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+      _made = null;
+    });
+    try {
+      if (mb != f.mb || pages != f.pages) _take(await widget.api.fixNewBidFiles({'mb': mb, 'pages': pages}));
+      final made = await widget.api.fixNewBidFilesPrepare();
+      if (mounted) setState(() => _made = made);
+    } catch (e) {
+      if (mounted) setState(() => _error = _message(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _downloadFiles() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final f = await widget.api.fixNewBidFilesDownload();
+      final err = await widget.save(f.name, f.bytes);
+      if (err != null && mounted) setState(() => _error = err);
+    } catch (e) {
+      if (mounted) setState(() => _error = _message(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The download of a finished draft: the question "one file or separate files", and for separate files the two
+  /// limits, the boxes with their papers (a paper can be moved), Prepare, each file's line and the zip.
+  List<Widget> _files(FixNewBid n) {
+    final word = FilledButton(key: const ValueKey('nb-download'), onPressed: _busy ? null : _download, child: const TrText('Download bid document (Word)'));
+    final f = n.files;
+    if (f == null) return [word];
+    final keys = f.slots.keys.toList();
+    final made = _made;
+    return [
+      const TrText('How do you want the bid files?', style: TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 4, children: [
+        ChoiceChip(
+          key: const ValueKey('nb-files-one'),
+          label: const TrText('One file'),
+          selected: !f.separate,
+          onSelected: _busy
+              ? null
+              : (_) {
+                  if (f.separate) _choose({'mode': 'one'});
+                },
+        ),
+        ChoiceChip(
+          key: const ValueKey('nb-files-separate'),
+          label: const TrText('Separate files for the portal'),
+          selected: f.separate,
+          onSelected: _busy
+              ? null
+              : (_) {
+                  if (!f.separate) _choose({'mode': 'separate'});
+                },
+        ),
+      ]),
+      const SizedBox(height: 10),
+      if (!f.separate) word,
+      if (f.separate) ...[
+        f.boxes.isEmpty
+            ? _note('One PDF for each upload box of the portal, in one zip. This tender does not list its boxes, so the usual ones are used.', key: const ValueKey('nb-files-usual'))
+            : Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TrText(
+                  'One PDF for each upload box of this tender, in one zip. The boxes: {boxes}.',
+                  args: {'boxes': f.boxes.join(', ')},
+                  key: const ValueKey('nb-files-boxes'),
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13.5, height: 1.4),
+                ),
+              ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              key: const ValueKey('nb-files-mb'),
+              controller: _mb,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: tr('Limit for each file (MB)'), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+              onChanged: (_) {
+                if (_made != null) setState(() => _made = null);
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              key: const ValueKey('nb-files-pages'),
+              controller: _pages,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: tr('Limit for each file (pages)'), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+              onChanged: (_) {
+                if (_made != null) setState(() => _made = null);
+              },
+            ),
+          ),
+        ]),
+        if (f.papers.isNotEmpty)
+          ExpansionTile(
+            key: const ValueKey('nb-files-papers'),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            title: const TrText('Which paper goes in which box'),
+            children: [
+              for (var i = 0; i < f.papers.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(f.papers[i].title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    DropdownButton<String>(
+                      key: ValueKey('nb-files-box-$i'),
+                      isExpanded: true,
+                      value: keys.contains(f.papers[i].box) ? f.papers[i].box : null,
+                      items: [for (final k in keys) DropdownMenuItem<String>(value: k, child: Text(f.slots[k] ?? k, overflow: TextOverflow.ellipsis))],
+                      onChanged: _busy
+                          ? null
+                          : (k) {
+                              if (k == null || k == f.papers[i].box) return;
+                              _choose({
+                                'placing': {for (final p in f.papers) p.id: p.id == f.papers[i].id ? k : p.box},
+                              });
+                            },
+                    ),
+                  ]),
+                ),
+              if (f.letters.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TrText(
+                    'Your letters and declarations go first in: {box}.',
+                    args: {'box': f.letters},
+                    style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                  ),
+                ),
+            ],
+          ),
+        const SizedBox(height: 8),
+        FilledButton(key: const ValueKey('nb-files-prepare'), onPressed: _busy ? null : () => _prepare(f), child: const TrText('Prepare the separate files')),
+        if (made == null) _note('Each file is checked against the limit before you download.'),
+        if (made != null) ...[
+          const SizedBox(height: 8),
+          for (var i = 0; i < made.rows.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                made.rows[i].line,
+                key: ValueKey('nb-files-row-$i'),
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.35,
+                  color: !made.rows[i].ok || made.rows[i].empty
+                      ? const Color(0xFFDC2626)
+                      : made.rows[i].note.isNotEmpty
+                      ? const Color(0xFFB45309)
+                      : const Color(0xFF15803D),
+                ),
+              ),
+            ),
+          if (!made.ok)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: TrText(
+                'A file is over the limit. Raise the limit if the portal allows more, or save that paper as smaller files.',
+                key: ValueKey('nb-files-over'),
+                style: TextStyle(color: Color(0xFFDC2626)),
+              ),
+            ),
+          if (!made.lettersPdf) _note('The letters could not be made a PDF: they are given as a Word file. Open it, save it as PDF, then upload it.', key: const ValueKey('nb-files-word')),
+          const SizedBox(height: 10),
+          FilledButton(key: const ValueKey('nb-files-download'), onPressed: _busy ? null : _downloadFiles, child: const TrText('Download the separate files (zip)')),
+        ],
+      ],
+    ];
   }
 
   Future<void> _fill(FixNewBid n) async {
@@ -189,6 +409,12 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
             key: ValueKey('nb-client'),
             textAlign: TextAlign.center,
           ),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            key: const ValueKey('nb-change-firm'),
+            onPressed: _busy ? null : _changeFirm,
+            child: const TrText('Change the firm for this bid'),
+          ),
         ]);
       case 'send':
         return _centre([
@@ -251,7 +477,7 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
         return ListView(padding: const EdgeInsets.all(16), children: [
           const TrText('Your new bid is ready', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800), key: ValueKey('nb-done')),
           const SizedBox(height: 14),
-          FilledButton(key: const ValueKey('nb-download'), onPressed: _busy ? null : _download, child: const TrText('Download bid document (Word)')),
+          ..._files(n),
           if (n.ask.isNotEmpty) ...[
             const SizedBox(height: 8),
             OutlinedButton(

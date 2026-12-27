@@ -60,6 +60,18 @@ class ChatTender {
   });
 }
 
+/// The bidder's form of a "Create bid documents" message, in a few words (the form itself is read when it is opened).
+/// [sent]: the form was sent - its documents are drafted (or being drafted) in the chat.
+class ChatForm {
+  ChatForm.fromJson(Map<String, dynamic> j)
+    : ref = '${j['ref'] ?? ''}',
+      title = '${j['title'] ?? ''}',
+      done = '${j['done'] ?? ''}',
+      sent = j['sent'] == true;
+  final String ref, title, done;
+  final bool sent;
+}
+
 class ChatMessage {
   ChatMessage({
     required this.role,
@@ -68,7 +80,11 @@ class ChatMessage {
     required this.export,
     required this.ref,
     this.confirm,
+    this.form,
   });
+
+  /// Set when this message asks the bidder to fill the form before the bid documents are drafted.
+  final ChatForm? form;
 
   final String role; // 'user' | 'assistant'
   final String text;
@@ -92,6 +108,9 @@ class ChatMessage {
     ref: '${j['ref'] ?? ''}',
     confirm: j['confirm'] is Map
         ? Map<String, dynamic>.from(j['confirm'] as Map)
+        : null,
+    form: j['form'] is Map
+        ? ChatForm.fromJson(Map<String, dynamic>.from(j['form'] as Map))
         : null,
   );
 }

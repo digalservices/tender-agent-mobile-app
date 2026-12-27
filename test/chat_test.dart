@@ -4,6 +4,7 @@ import 'package:tender_agent_mobile/models/chat.dart';
 void main() {
   saveRowTests();
   confirmTests();
+  formTests();
   test('parses a poll with tenders, export and status', () {
     final snap = ChatSnapshot.fromJson({
       'epoch': 5,
@@ -61,6 +62,29 @@ void main() {
     expect(out.split('\n')[0], 'See https://x.com/a');
     expect(out.split('\n')[1], '| 1 | [Documents](https://x.com/doc). |');
     expect(out.split('\n')[2], '| 2 | [Docs](https://y.com) |');
+  });
+}
+
+void formTests() {
+  test('a message that asks for the bidder\'s form carries it; other messages have none', () {
+    final m = ChatMessage.fromJson({
+      'role': 'assistant',
+      'text': 'What this tender needs',
+      'tenders': [],
+      'ref': '111',
+      'form': {'job': 'docs', 'ref': '111', 'title': 'Road', 'sent': false, 'done': ''},
+    });
+    expect(m.form!.ref, '111');
+    expect(m.form!.title, 'Road');
+    expect(m.form!.sent, isFalse);
+    final sent = ChatMessage.fromJson({
+      'role': 'assistant',
+      'text': 'x',
+      'form': {'ref': '111', 'sent': true, 'done': 'Sent for drafting: 3 papers attached.'},
+    });
+    expect(sent.form!.sent, isTrue);
+    expect(sent.form!.done, startsWith('Sent for drafting'));
+    expect(ChatMessage.fromJson({'role': 'assistant', 'text': 'x'}).form, isNull);
   });
 }
 

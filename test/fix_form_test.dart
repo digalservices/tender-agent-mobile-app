@@ -62,9 +62,33 @@ class FlowApi extends ApiClient {
   }
 
   @override
+  Future<FixFlow> fixFlowAskFirm() async {
+    calls.add('ask-firm');
+    return _next();
+  }
+
+  @override
   Future<FixFlow> fixFlowValues(Map<String, Object> values) async {
     calls.add('values');
     saved = values;
+    return _next();
+  }
+
+  List<String>? worksTicked; // the work orders last sent
+
+  @override
+  Future<FixFlow> fixWorks(List<String> names) async {
+    calls.add('works');
+    worksTicked = names;
+    return _next();
+  }
+
+  List<String>? ticked; // the extra papers last sent
+
+  @override
+  Future<FixFlow> fixExtra(List<String> names) async {
+    calls.add('extra');
+    ticked = names;
     return _next();
   }
 
@@ -115,10 +139,52 @@ class FlowApi extends ApiClient {
   }
 
   @override
+  Future<FixFlow> fixEmd(String choice) async {
+    calls.add('emd:$choice');
+    return _next();
+  }
+
+  @override
   Future<FixFlow> fixFlowReset() async {
     calls.add('reset');
     return _next();
   }
+}
+
+/// The form of a tender that asks for an EMD, as the server sends it once [choice] ('exempt', 'paid' or '') is made.
+Map<String, dynamic> _emdForm(String choice, {String wrong = '', bool allowed = true}) {
+  final base = _form();
+  return {
+    ...base,
+    'papers': [
+      ...(base['papers'] as List),
+      {'i': 7, 'name': 'EMD exemption', 'title': 'EMD exemption certificate', 'state': 'found', 'file': 'NSIC.pdf', 'emd': 'exempt', 'may_na': true},
+      {'i': 8, 'name': 'EMD proof', 'title': 'EMD payment proof', 'state': 'missing', 'emd': 'paid', 'may_na': true},
+    ],
+    'details': [
+      ...(base['details'] as List),
+      {
+        'i': 2,
+        'name': 'EMD - how it is covered',
+        'label': 'EMD - how it is covered',
+        'group': 'EMD and tender fee',
+        'type': 'text',
+        'value': choice == 'exempt' ? 'Exemption claimed' : (choice == 'paid' ? 'Paid' : ''),
+        'options': allowed ? ['Exemption claimed', 'Paid'] : ['Paid'],
+        'emd': true,
+      },
+      {'i': 3, 'name': 'EMD payment reference', 'label': 'EMD payment reference', 'group': 'EMD and tender fee', 'type': 'text', 'value': '', 'emd': true},
+    ],
+    'emd': {
+      'message': 'This tender asks for an EMD of Rs. 60,000.',
+      'amount': 'Rs. 60,000',
+      'choice': choice,
+      'wrong': wrong,
+      'allowed': allowed,
+      'certificate': 'EMD exemption',
+      'proof': 'EMD proof',
+    },
+  };
 }
 
 Widget _screen(FlowApi api, {PaperPicker? pick}) => MaterialApp(
@@ -161,6 +227,99 @@ void main() {
     expect(find.text('We prepare this'), findsOneWidget);
   });
 
+  group('work orders', () {
+    Map<String, dynamic> withWorks({bool lt = true, bool boq = false}) => {
+      ..._form(),
+      'works': {
+        'paper': 'Experience of similar services',
+        'items': [
+          {'name': 'lt.pdf', 'title': 'LT Work Order 2026', 'sure': true, 'why': '', 'on': lt},
+          {'name': 'boq.pdf', 'title': 'OHPC BOQ', 'sure': false, 'why': 'it reads as "Bill of quantities"', 'on': boq},
+        ],
+      },
+    };
+
+    testWidgets('the sure one is ticked, the other is asked with the reason, and no list without work orders', (t) async {
+      phone(t);
+      await t.pumpWidget(_screen(FlowApi([{'step': 'form', 'form': withWorks()}])));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fx-works')), findsOneWidget);
+      expect(find.text('LT Work Order 2026'), findsOneWidget);
+      expect(t.widget<CheckboxListTile>(find.byKey(const ValueKey('fx-work-0'))).value, isTrue);
+      expect(t.widget<CheckboxListTile>(find.byKey(const ValueKey('fx-work-1'))).value, isFalse);
+      expect(find.byKey(const ValueKey('fx-works-ask')), findsOneWidget);
+      expect(find.byKey(const ValueKey('fx-work-why-1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('fx-work-why-0')), findsNothing);
+      await t.pumpWidget(_screen(FlowApi([{'step': 'form', 'form': _form()}])));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fx-works')), findsNothing);
+    });
+
+    testWidgets('a tick is sent with the ones already ticked, and an untick takes it out', (t) async {
+      phone(t);
+      final api = FlowApi([
+        {'step': 'form', 'form': withWorks()},
+        {'step': 'form', 'form': withWorks(boq: true)},
+        {'step': 'form', 'form': withWorks(lt: false, boq: true)},
+      ]);
+      await t.pumpWidget(_screen(api));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const ValueKey('fx-work-1')));
+      await t.tap(find.byKey(const ValueKey('fx-work-1')));
+      await t.pumpAndSettle();
+      expect(api.worksTicked, ['lt.pdf', 'boq.pdf']);
+      expect(t.widget<CheckboxListTile>(find.byKey(const ValueKey('fx-work-1'))).value, isTrue);
+      await t.ensureVisible(find.byKey(const ValueKey('fx-work-0')));
+      await t.tap(find.byKey(const ValueKey('fx-work-0')));
+      await t.pumpAndSettle();
+      expect(api.worksTicked, ['boq.pdf']);
+    });
+  });
+
+  group('other papers from the company profile', () {
+    Map<String, dynamic> withExtras(List<String> ticked) => {
+      ..._form(),
+      'extra_options': [
+        {'name': 'auth.pdf', 'title': 'Authorisation of Signatory'},
+        {'name': 'trade.pdf', 'title': 'Trade name change'},
+      ],
+      'extra': ticked,
+    };
+
+    testWidgets('are listed with empty boxes and hidden when there are none', (t) async {
+      phone(t);
+      await t.pumpWidget(_screen(FlowApi([{'step': 'form', 'form': withExtras([])}])));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fx-extras')), findsOneWidget);
+      expect(find.text('Authorisation of Signatory'), findsOneWidget);
+      expect(find.text('auth.pdf'), findsOneWidget);
+      expect(t.widget<CheckboxListTile>(find.byKey(const ValueKey('fx-extra-0'))).value, isFalse);
+      await t.pumpWidget(_screen(FlowApi([{'step': 'form', 'form': _form()}])));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fx-extras')), findsNothing);
+    });
+
+    testWidgets('a tick is sent with the ones already ticked, and an untick takes it out', (t) async {
+      phone(t);
+      final api = FlowApi([
+        {'step': 'form', 'form': withExtras(['trade.pdf'])},
+        {'step': 'form', 'form': withExtras(['trade.pdf', 'auth.pdf'])},
+        {'step': 'form', 'form': withExtras(['auth.pdf'])},
+      ]);
+      await t.pumpWidget(_screen(api));
+      await t.pumpAndSettle();
+      expect(t.widget<CheckboxListTile>(find.byKey(const ValueKey('fx-extra-1'))).value, isTrue);
+      await t.ensureVisible(find.byKey(const ValueKey('fx-extra-0')));
+      await t.tap(find.byKey(const ValueKey('fx-extra-0')));
+      await t.pumpAndSettle();
+      expect(api.ticked, ['auth.pdf', 'trade.pdf']);
+      expect(t.widget<CheckboxListTile>(find.byKey(const ValueKey('fx-extra-0'))).value, isTrue);
+      await t.tap(find.byKey(const ValueKey('fx-extra-1')));
+      await t.pumpAndSettle();
+      expect(api.ticked, ['auth.pdf']);
+    });
+  });
+
   testWidgets('typed details are sent on Save', (t) async {
     phone(t);
     final api = FlowApi([{'step': 'form', 'form': _form()}]);
@@ -188,6 +347,40 @@ void main() {
     await t.pumpAndSettle();
     expect(api.calls, contains('firm:client'));
     expect(find.text('Water supply O&M'), findsOneWidget);
+  });
+
+  testWidgets('the bidder can ask "whose bid is this" again, and keep the answer', (t) async {
+    phone(t);
+    final saved = {..._form(), 'client': true, 'firm': 'Acme Traders', 'saved': true, 'done': 'Saved: 6 papers and 0 details are ready for this bid.'};
+    final api = FlowApi([
+      {'step': 'form', 'form': saved, 'can_change_firm': true},
+      {'step': 'firm', 'bid_firm': 'Acme Traders', 'own_firm': 'Digal Solutions', 'current': 'client'},
+      {'step': 'form', 'form': saved, 'can_change_firm': true},
+    ]);
+    await t.pumpWidget(_screen(api));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fx-client-firm')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('fx-change-firm')));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('ask-firm'));
+    expect(find.byKey(const ValueKey('fx-firm-warn')), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('fx-firm-keep')));
+    await t.pumpAndSettle();
+    expect(api.calls, contains('firm:client'));
+    expect(find.byKey(const ValueKey('fx-update')), findsOneWidget);
+  });
+
+  testWidgets('the first time the question has no Keep button; no link when the bid is in the saved firm\'s name', (t) async {
+    phone(t);
+    final first = FlowApi([{'step': 'firm', 'bid_firm': 'Acme Traders', 'own_firm': 'Digal Solutions'}]);
+    await t.pumpWidget(_screen(first));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fx-firm-keep')), findsNothing);
+    expect(find.byKey(const ValueKey('fx-firm-warn')), findsNothing);
+    final own = FlowApi([{'step': 'form', 'form': _form()}]);
+    await t.pumpWidget(_screen(own));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('fx-change-firm')), findsNothing);
   });
 
   testWidgets('a failure is shown and Try again starts the work again', (t) async {
@@ -365,6 +558,75 @@ void main() {
       await t.tap(find.byKey(const ValueKey('fx-save')));
       await t.pumpAndSettle();
       expect(api.saved!['Past work'], [['NALCO'], ['MCL']]);
+    });
+  });
+
+  group('the EMD card', () {
+    Future<FlowApi> openEmd(WidgetTester t, List<Map<String, dynamic>> forms) async {
+      phone(t);
+      final api = FlowApi([for (final f in forms) {'step': 'form', 'form': f}]);
+      await t.pumpWidget(_screen(api));
+      await t.pumpAndSettle();
+      return api;
+    }
+
+    testWidgets('a tender without an EMD has no card', (t) async {
+      await openEmd(t, [_form()]);
+      expect(find.byKey(const ValueKey('emd-card')), findsNothing);
+    });
+
+    testWidgets('exemption: the card shows the certificate; the EMD papers and details are not in the lists', (t) async {
+      await openEmd(t, [_emdForm('exempt')]);
+      expect(find.byKey(const ValueKey('emd-card')), findsOneWidget);
+      expect(find.text('This tender asks for an EMD of Rs. 60,000.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('paper-7')), findsOneWidget); // the certificate, inside the card only
+      expect(find.text('NSIC.pdf'), findsOneWidget);
+      expect(find.byKey(const ValueKey('paper-8')), findsNothing); // the payment proof is not asked
+      expect(find.byKey(const ValueKey('detail-EMD payment reference')), findsNothing);
+      expect(find.byKey(const ValueKey('detail-EMD - how it is covered')), findsNothing); // never a text box
+      expect(find.byKey(const ValueKey('emd-wrong')), findsNothing);
+      // the choice made is switched off, the other one can be tapped
+      expect(t.widget<OutlinedButton>(find.byKey(const ValueKey('emd-exempt'))).onPressed, isNull);
+      expect(t.widget<OutlinedButton>(find.byKey(const ValueKey('emd-paid'))).onPressed, isNotNull);
+    });
+
+    testWidgets('choosing Paid is sent to the server; the payment box and the proof then show', (t) async {
+      // (what is typed in the form is kept first - one answer - then the choice is sent - the next answer)
+      final api = await openEmd(t, [_emdForm('exempt'), _emdForm('exempt'), _emdForm('paid')]);
+      await t.ensureVisible(find.byKey(const ValueKey('emd-paid')));
+      await t.tap(find.byKey(const ValueKey('emd-paid')));
+      await t.pumpAndSettle();
+      expect(api.calls, containsAllInOrder(['values', 'emd:paid']));
+      expect(find.byKey(const ValueKey('detail-EMD payment reference')), findsOneWidget);
+      expect(find.byKey(const ValueKey('paper-8')), findsOneWidget);
+      expect(find.byKey(const ValueKey('paper-7')), findsNothing); // the certificate is not asked with Paid
+      expect(find.byKey(const ValueKey('paper-na-8')), findsNothing); // the choice decides, not a tick
+    });
+
+    testWidgets('a tender that rules out exemption offers only Paid', (t) async {
+      await openEmd(t, [_emdForm('paid', allowed: false)]);
+      expect(find.byKey(const ValueKey('emd-exempt')), findsNothing);
+      expect(find.byKey(const ValueKey('emd-paid')), findsOneWidget);
+    });
+
+    testWidgets('what is wrong with the EMD is shown once a choice is made', (t) async {
+      await openEmd(t, [_emdForm('', wrong: 'Choose how the EMD is covered: exemption claimed, or paid')]);
+      expect(find.byKey(const ValueKey('emd-wrong')), findsNothing); // (nothing chosen yet: no red line at the start)
+      await openEmd(t, [_emdForm('exempt', wrong: 'No exemption certificate is given yet: upload it above, or choose Paid')]);
+      expect(find.byKey(const ValueKey('emd-wrong')), findsOneWidget);
+    });
+
+    test('the model reads the EMD fields and stays calm without them', () {
+      final form = FixForm.fromJson(_emdForm('paid'));
+      expect(form.emd!.choice, 'paid');
+      expect(form.emd!.allowed, isTrue);
+      expect(form.papers.where((p) => p.emd.isNotEmpty).map((p) => p.emd), ['exempt', 'paid']);
+      expect(form.details.where((d) => d.emd).length, 2);
+      expect(form.details.firstWhere((d) => d.options.isNotEmpty).options, ['Exemption claimed', 'Paid']);
+      final old = FixForm.fromJson(_form()); // a server from before the EMD question
+      expect(old.emd, isNull);
+      expect(old.papers.every((p) => p.emd.isEmpty), isTrue);
+      expect(old.details.every((d) => !d.emd && d.options.isEmpty), isTrue);
     });
   });
 }

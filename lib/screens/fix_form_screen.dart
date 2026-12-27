@@ -41,8 +41,13 @@ Future<PickedPaper?> pickPaperFile() async {
 /// Fix issues, after payment: the server reads the bid and makes the form; here the bidder sees which papers are
 /// found, which are missing, and types the missing details. The progress is kept on the server, shared with the website.
 class FixFormScreen extends StatefulWidget {
-  const FixFormScreen({super.key, required this.api, this.pollEvery = const Duration(seconds: 2), this.pick = pickPaperFile});
+  const FixFormScreen({super.key, required this.api, this.pollEvery = const Duration(seconds: 2), this.pick = pickPaperFile, this.chat = false});
   final ApiClient api;
+
+  /// The form of a "Create bid documents" message in the chat ([api] is then a [ChatFormApi]): the same form, but its
+  /// button sends it for drafting and the page closes (popping `true`); nothing of "Fix issues" (Update my bid, Create new
+  /// bid, start again) is offered.
+  final bool chat;
   final Duration pollEvery;
   final PaperPicker pick;
 
@@ -121,6 +126,28 @@ class _FixFormScreenState extends State<FixFormScreen> {
     for (final e in _tables.entries) e.key: e.value,
   };
 
+  bool _leaving = false;
+
+  /// The page is left before the form is finished: the details typed so far are kept on the server first, so the form
+  /// opens again with them (papers, ticks and the EMD choice are kept as they are made). A failure to save does not
+  /// hold the bidder on the page.
+  Future<void> _leave() async {
+    if (_leaving) return;
+    _leaving = true;
+    final typed = _typed();
+    if (typed.isNotEmpty && _flow?.step == 'form' && _flow?.sent != true) {
+      try {
+        await widget.api.fixFlowValues(typed);
+      } catch (_) {}
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  /// The chat's form: once it is sent the drafting runs in the chat, so this page closes (with `true`).
+  void _sentBack() {
+    if (widget.chat && mounted && _flow?.sent == true) Navigator.of(context).pop(true);
+  }
+
   Future<void> _save() async {
     await _run(() => widget.api.fixFlowValues(_typed()));
     if (mounted && _error == null) setState(() => _saved = true);
@@ -136,8 +163,10 @@ class _FixFormScreenState extends State<FixFormScreen> {
     try {
       if (_typed().isNotEmpty) _take(await widget.api.fixFlowValues(_typed()));
       final found = await widget.api.fixCheck();
+      if (mounted) setState(() => _checked = !found.inOrder);
       if (found.inOrder) {
         _take(await widget.api.fixSave());
+        _sentBack();
       } else if (mounted) {
         final anyway = await showDialog<bool>(
           context: context,
@@ -160,11 +189,14 @@ class _FixFormScreenState extends State<FixFormScreen> {
             ),
             actions: [
               TextButton(key: const ValueKey('check-back'), onPressed: () => Navigator.pop(c, false), child: const TrText('Back to the form')),
-              if (!found.strict) TextButton(key: const ValueKey('check-anyway'), onPressed: () => Navigator.pop(c, true), child: const TrText('Save anyway')),
+              if (!found.strict) TextButton(key: const ValueKey('check-anyway'), onPressed: () => Navigator.pop(c, true), child: TrText(widget.chat ? 'Create anyway' : 'Save anyway')),
             ],
           ),
         );
-        if (anyway == true) _take(await widget.api.fixSave(anyway: true));
+        if (anyway == true) {
+          _take(await widget.api.fixSave(anyway: true));
+          _sentBack();
+        }
       }
     } catch (e) {
       if (mounted) setState(() => _error = _message(e));
@@ -242,6 +274,10 @@ class _FixFormScreenState extends State<FixFormScreen> {
             key: const ValueKey('fx-firm-text'),
             textAlign: TextAlign.center,
           ),
+          if (f.current.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _note('If you change the answer, the form is made again. The papers and details you typed here are cleared.', key: const ValueKey('fx-firm-warn')),
+          ],
           const SizedBox(height: 16),
           FilledButton(
             key: const ValueKey('fx-firm-own'),
@@ -254,6 +290,12 @@ class _FixFormScreenState extends State<FixFormScreen> {
             onPressed: _busy ? null : () => _run(() => widget.api.fixFlowFirm('client')),
             child: TrText('I am preparing it for {bid}', args: {'bid': f.bidFirm}),
           ),
+          if (f.current.isNotEmpty)
+            TextButton(
+              key: const ValueKey('fx-firm-keep'),
+              onPressed: _busy ? null : () => _run(() => widget.api.fixFlowFirm(f.current)),
+              child: const TrText('Keep it as it is'),
+            ),
         ]);
       default:
         final form = f.form;
@@ -397,7 +439,7 @@ class _FixFormScreenState extends State<FixFormScreen> {
           _action('Upload new', ValueKey('paper-upload-${p.i}'), () => _upload(p)),
           _action('Choose from saved', ValueKey('paper-saved-${p.i}'), () => _chooseSaved(p)),
           if (p.matrix) _action('Create for me', ValueKey('paper-create-${p.i}'), () => _matrix(p)),
-          if (p.mayNa)
+          if (p.mayNa && p.emd.isEmpty)
             _action(
               p.na ? 'Needed after all' : 'Not applicable',
               ValueKey('paper-na-${p.i}'),
@@ -482,6 +524,94 @@ class _FixFormScreenState extends State<FixFormScreen> {
     );
   }
 
+  bool _checked = false; // "Save papers and details" found something to put right: the EMD fault is then shown in red
+
+  /// The bidder's choice for the EMD is kept on the server (what is typed in the form is kept first, so nothing is lost).
+  Future<void> _chooseEmd(String choice) => _paperAction('Saving your choice...', () async {
+    if (_typed().isNotEmpty) await widget.api.fixFlowValues(_typed());
+    return widget.api.fixEmd(choice);
+  });
+
+  Widget _emdChoice(String label, String choice, FixEmd emd) {
+    final on = emd.choice == choice;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          key: ValueKey('emd-$choice'),
+          onPressed: _busy || on ? null : () => _chooseEmd(choice),
+          icon: Icon(on ? Icons.radio_button_checked : Icons.radio_button_unchecked, size: 20, color: on ? const Color(0xFF15803D) : AppColors.muted),
+          label: Align(
+            alignment: Alignment.centerLeft,
+            child: TrText(label, style: TextStyle(fontWeight: on ? FontWeight.w800 : FontWeight.w500, color: AppColors.ink)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The EMD, in one card on top of the form: how it is covered for THIS tender - exemption claimed (the certificate
+  /// is shown, to change or to upload) or paid (the payment details and the proof). The app never decides this itself.
+  Widget _emdCard(FixForm form) {
+    final emd = form.emd;
+    if (emd == null) return const SizedBox.shrink();
+    FixPaper? paperNamed(String name) {
+      for (final p in form.papers) {
+        if (p.name == name) return p;
+      }
+      return null;
+    }
+
+    final certificate = paperNamed(emd.certificate);
+    final proof = paperNamed(emd.proof);
+    return Container(
+      key: const ValueKey('emd-card'),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.line)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const TrText('EMD (Earnest Money Deposit)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          if (emd.message.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(emd.message, key: const ValueKey('emd-message'), style: const TextStyle(color: AppColors.muted, fontSize: 13.5, height: 1.4)),
+            ),
+          const SizedBox(height: 8),
+          const TrText('How is the EMD covered for this tender?', style: TextStyle(fontWeight: FontWeight.w700)),
+          if (emd.allowed) _emdChoice('Claim exemption (MSE certificate)', 'exempt', emd),
+          _emdChoice('I have paid the EMD', 'paid', emd),
+          if (emd.choice == 'exempt' && certificate != null) ...[
+            const SizedBox(height: 10),
+            if (certificate.emd.isNotEmpty)
+              _paper(certificate)
+            else
+              // (a certificate the tender lists anyway, such as "MSME certificate": it stays with the papers below)
+              TrText(
+                'Certificate used: {file}. It is listed with the papers below.',
+                args: {'file': certificate.file.isEmpty ? certificate.title : certificate.file},
+                key: const ValueKey('emd-listed'),
+                style: const TextStyle(color: AppColors.muted, fontSize: 13),
+              ),
+          ],
+          if (emd.choice == 'paid') ...[
+            const SizedBox(height: 10),
+            for (final d in form.details)
+              if (d.emd && d.options.isEmpty) _detail(d),
+            if (proof != null && proof.emd.isNotEmpty) _paper(proof),
+          ],
+          if (emd.wrong.isNotEmpty && (_checked || emd.choice.isNotEmpty))
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(emd.wrong, key: const ValueKey('emd-wrong'), style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
+        ],
+      ),
+    );
+  }
+
   /// Opens Settings (letterhead, signature, seal) from the Create new bid page. Null when nobody is signed in with
   /// Firebase (or Firebase is not running, as in tests): the page then shows no button.
   Future<void> Function()? _settingsOpener() {
@@ -507,11 +637,23 @@ class _FixFormScreenState extends State<FixFormScreen> {
     if (again == true && mounted) await _run(widget.api.fixFlow);
   }
 
+  /// "Whose bid is this" asked again - only where the bid names another firm than the saved company.
+  Widget _changeFirm() => _flow?.canChangeFirm == true
+      ? TextButton(
+          key: const ValueKey('fx-change-firm'),
+          onPressed: _busy ? null : () => _run(widget.api.fixFlowAskFirm),
+          child: const TrText('Change the firm for this bid'),
+        )
+      : const SizedBox.shrink();
+
   /// The form is saved: what is next. "Update my bid" works on the bidder's own file.
   Widget _savedPanel(FixForm form) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
       if (form.tenderTitle.isNotEmpty) Text(form.tenderTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+      if (form.client && form.firm.isNotEmpty)
+        _note('This bid is for the client firm {firm}.', args: {'firm': form.firm}, key: const ValueKey('fx-client-firm')),
+      _changeFirm(),
       const SizedBox(height: 10),
       if (form.done.isNotEmpty) Text(form.done, key: const ValueKey('fx-done'), style: const TextStyle(color: Color(0xFF15803D), fontWeight: FontWeight.w800)),
       const SizedBox(height: 16),
@@ -533,11 +675,121 @@ class _FixFormScreenState extends State<FixFormScreen> {
     ],
   );
 
+  /// "Work orders": the saved papers that go with the experience paper. The ones the server is sure of come ticked;
+  /// the ones it is not sure of come unticked with the reason. The bidder ticks and unticks.
+  Widget _works(FixForm form) {
+    if (form.works.isEmpty) return const SizedBox.shrink();
+    Widget tile(int n) {
+      final w = form.works[n];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CheckboxListTile(
+            key: ValueKey('fx-work-$n'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: w.on,
+            title: Text(w.title),
+            subtitle: w.title == w.name ? null : Text(w.name),
+            onChanged: _busy
+                ? null
+                : (on) {
+                    final ticked = [
+                      for (final e in form.works)
+                        if (e.name == w.name ? on == true : e.on) e.name,
+                    ];
+                    _run(() => widget.api.fixWorks(ticked));
+                  },
+          ),
+          if (!w.sure && w.why.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(left: 40, bottom: 6),
+              child: TrText(
+                'Not sure: {why}. Tick it to add it.',
+                args: {'why': w.why},
+                key: ValueKey('fx-work-why-$n'),
+                style: const TextStyle(color: AppColors.muted, fontSize: 13),
+              ),
+            ),
+        ],
+      );
+    }
+
+    final firstAsked = form.works.indexWhere((w) => !w.sure);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      key: const ValueKey('fx-works'),
+      children: [
+        const SizedBox(height: 18),
+        const TrText('Work orders', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        _note(
+          'These saved papers go into the bid with "{paper}" - every page of each. Untick one you do not want in this bid.',
+          args: {'paper': form.worksPaper},
+        ),
+        const SizedBox(height: 4),
+        for (var n = 0; n < form.works.length; n++) ...[
+          if (n == firstAsked)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: TrText(
+                'Please check these - the app is not sure they are work orders',
+                key: ValueKey('fx-works-ask'),
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          tile(n),
+        ],
+      ],
+    );
+  }
+
+  /// "Other papers from your company profile": a check list; the ticked papers go at the end of the bid.
+  Widget _extras(FixForm form) {
+    if (form.extraOptions.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      key: const ValueKey('fx-extras'),
+      children: [
+        const SizedBox(height: 18),
+        const TrText('Other papers from your company profile', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        _note('Tick the papers you also want in this bid. They are added at the end.'),
+        const SizedBox(height: 4),
+        for (var n = 0; n < form.extraOptions.length; n++)
+          CheckboxListTile(
+            key: ValueKey('fx-extra-$n'),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: form.extra.contains(form.extraOptions[n].name),
+            title: Text(form.extraOptions[n].title),
+            subtitle: form.extraOptions[n].title == form.extraOptions[n].name ? null : Text(form.extraOptions[n].name),
+            onChanged: _busy
+                ? null
+                : (on) {
+                    final name = form.extraOptions[n].name;
+                    final ticked = [
+                      for (final e in form.extraOptions)
+                        if (e.name == name ? on == true : form.extra.contains(e.name)) e.name,
+                    ];
+                    _run(() => widget.api.fixExtra(ticked));
+                  },
+          ),
+      ],
+    );
+  }
+
   Widget _form(FixForm form) {
+    if (widget.chat && _flow?.sent == true) {
+      return _centre([
+        const TrText('This form was sent. The bid documents are drafted in the chat.', key: ValueKey('fx-chat-sent')),
+        TextButton(key: const ValueKey('fx-chat-back'), onPressed: () => Navigator.of(context).maybePop(), child: const TrText('Back to the chat')),
+      ]);
+    }
     if (form.saved && form.done.isNotEmpty) return _savedPanel(form);
     final newBidNote = form.note;
+    final withEmd = form.emd != null;
     final groups = <String, List<FixDetail>>{};
     for (final d in form.details) {
+      if (withEmd && d.emd) continue; // (the EMD has its own card on top)
       groups.putIfAbsent(d.group.isEmpty ? 'Other details' : d.group, () => []).add(d);
     }
     return ListView(
@@ -545,6 +797,7 @@ class _FixFormScreenState extends State<FixFormScreen> {
       children: [
         if (form.tenderTitle.isNotEmpty) Text(form.tenderTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         if (form.firm.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(form.firm, style: const TextStyle(color: AppColors.muted))),
+        _changeFirm(),
         if (form.alert.isNotEmpty) _note(form.alert, color: const Color(0xFFC2410C), key: const ValueKey('fx-alert')),
         if (newBidNote.isNotEmpty) _note(newBidNote, color: const Color(0xFFC2410C), key: const ValueKey('fx-newbid-note')),
         const SizedBox(height: 10),
@@ -557,9 +810,13 @@ class _FixFormScreenState extends State<FixFormScreen> {
         if (form.toCheck > 0)
           _note('{n} papers need a look (expired or may be the wrong one).', args: {'n': form.toCheck}),
         const SizedBox(height: 14),
+        _emdCard(form),
         const TrText('Papers', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
-        for (final p in form.papers) _paper(p),
+        for (final p in form.papers)
+          if (!(withEmd && p.emd.isNotEmpty)) _paper(p),
+        _works(form),
+        _extras(form),
         const SizedBox(height: 18),
         const TrText('Details', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
@@ -571,7 +828,7 @@ class _FixFormScreenState extends State<FixFormScreen> {
         FilledButton(
           key: const ValueKey('fx-finish'),
           onPressed: _busy ? null : _finish,
-          child: const TrText('Save papers and details'),
+          child: TrText(widget.chat ? 'Create bid documents' : 'Save papers and details'),
         ),
         const SizedBox(height: 8),
         OutlinedButton(
@@ -580,7 +837,7 @@ class _FixFormScreenState extends State<FixFormScreen> {
           child: const TrText('Save'),
         ),
         if (_saved) _note('Saved.', color: const Color(0xFF15803D), key: const ValueKey('fx-saved')),
-        TextButton(key: const ValueKey('fx-not-now'), onPressed: _busy ? null : _notNow, child: const TrText('Not now - start again')),
+        if (!widget.chat) TextButton(key: const ValueKey('fx-not-now'), onPressed: _busy ? null : _notNow, child: const TrText('Not now - start again')),
       ],
     );
   }
@@ -588,8 +845,19 @@ class _FixFormScreenState extends State<FixFormScreen> {
   @override
   Widget build(BuildContext context) {
     final f = _flow;
+    // Leaving the form (the phone's back button, the back arrow) keeps what is typed first: see _leave.
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: _page(f),
+    );
+  }
+
+  Widget _page(FixFlow? f) {
     return Scaffold(
-      appBar: const SkyAppBar(title: TrText('Fix issues')),
+      appBar: SkyAppBar(title: TrText(widget.chat ? 'Bid documents - your form' : 'Fix issues')),
       body: _error != null && f == null
           ? _centre([
               Text(_error!, key: const ValueKey('fx-load-error'), style: const TextStyle(color: Color(0xFFDC2626)), textAlign: TextAlign.center),

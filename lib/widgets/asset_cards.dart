@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
 import '../services/asset_service.dart';
+import '../services/file_open.dart';
 import '../l10n/l10n.dart';
 
 mixin _Say<T extends StatefulWidget> on State<T> {
@@ -31,6 +32,31 @@ bool looksLikeDocx(Uint8List data) {
 }
 
 String _kb(int bytes) => '${(bytes / 1024).ceil().clamp(1, 1 << 30)} KB';
+
+/// The file name a saved letterhead, signature or seal is downloaded under: the name it was uploaded
+/// with, with the right ending. A letterhead is always kept as a Word file (a PDF letterhead is turned
+/// into one when it is saved), so it ends in .docx; a picture keeps .png / .jpg / .jpeg, or gets the
+/// ending its first bytes show when its name has none.
+String assetDownloadName(String name, Uint8List bytes, {required bool letterhead}) {
+  var base = name.split(RegExp(r'[\\/]')).last;
+  base = base.replaceAll(RegExp(r'\.[A-Za-z0-9]{1,5}$'), '');
+  base = base.replaceAll(RegExp(r'[\x00-\x1f<>:"|?*]+'), ' ').trim();
+  base = base.replaceAll(RegExp(r'^[ .]+|[ .]+$'), '');
+  if (base.length > 120) base = base.substring(0, 120);
+  if (letterhead) return '${base.isEmpty ? 'letterhead' : base}.docx';
+  final m = RegExp(r'\.([A-Za-z0-9]{1,5})$').firstMatch(name);
+  var ext = (m?.group(1) ?? '').toLowerCase();
+  if (ext != 'png' && ext != 'jpg' && ext != 'jpeg') {
+    final png =
+        bytes.length >= 4 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47;
+    ext = png ? 'png' : 'jpg';
+  }
+  return '${base.isEmpty ? 'image' : base}.$ext';
+}
 
 /// True when the bytes decode as a picture (the web app checks the same before saving).
 Future<bool> isValidImage(Uint8List data) async {
@@ -108,6 +134,26 @@ class _LetterheadCardState extends State<LetterheadCard>
     }
   }
 
+  Future<void> _download(AssetInfo info) async {
+    setState(() => _busy = true);
+    try {
+      final bytes = await _assets.bytes(widget.uid, AssetKind.letterhead, info);
+      if (bytes == null) {
+        _say('This file was not fully uploaded - upload it again.', error: true);
+        return;
+      }
+      final err = await saveAndOpen(
+        assetDownloadName(info.name, bytes, letterhead: true),
+        bytes,
+      );
+      if (err != null) _say(err, error: true);
+    } catch (e) {
+      _say(tr('Could not download the file: {e}', {'e': e}), error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _remove() async {
     setState(() => _busy = true);
     try {
@@ -172,6 +218,13 @@ class _LetterheadCardState extends State<LetterheadCard>
                         : 'Upload letterhead (.docx or .pdf)',
                   ),
                 ),
+                if (info != null)
+                  OutlinedButton.icon(
+                    key: const Key('lh-download'),
+                    onPressed: _busy ? null : () => _download(info),
+                    icon: const Icon(Icons.download),
+                    label: const TrText('Download'),
+                  ),
                 if (info != null)
                   TextButton.icon(
                     onPressed: _busy ? null : _remove,
@@ -358,6 +411,19 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
     _say('Name saved.');
   });
 
+  Future<void> _download(_Loaded l) => _run(() async {
+    final bytes = l.bytes;
+    if (bytes == null) {
+      _say('This file was not fully uploaded - upload it again.', error: true);
+      return;
+    }
+    final err = await saveAndOpen(
+      assetDownloadName(l.info.name, bytes, letterhead: false),
+      bytes,
+    );
+    if (err != null) _say(err, error: true);
+  });
+
   Future<void> _remove() => _run(() async {
     await _assets.delete(widget.uid, widget.kind);
     _name.clear();
@@ -481,6 +547,13 @@ class _ImageAssetBoxState extends State<ImageAssetBox>
                           }),
                   ),
                 ),
+                if (l != null && l.bytes != null)
+                  OutlinedButton.icon(
+                    key: Key('dl-${widget.kind.name}'),
+                    onPressed: _busy ? null : () => _download(l),
+                    icon: const Icon(Icons.download),
+                    label: const TrText('Download'),
+                  ),
                 if (l != null)
                   TextButton.icon(
                     onPressed: _busy ? null : _remove,

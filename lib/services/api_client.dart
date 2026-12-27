@@ -263,9 +263,25 @@ class ApiClient {
   Future<FixFlow> fixFlowFirm(String firm) async =>
       FixFlow.fromJson(await _json('POST', '/api/bid-check/fix/flow/firm', {'firm': firm}));
 
+  /// "Change whose bid this is": the question is asked again (the answer given before stays until the bidder answers).
+  Future<FixFlow> fixFlowAskFirm() async =>
+      FixFlow.fromJson(await _send('POST', '/api/bid-check/fix/flow/firm/ask'));
+
   /// Keeps the typed details ({detail name: text, or rows for a list}).
   Future<FixFlow> fixFlowValues(Map<String, Object> values) async =>
       FixFlow.fromJson(await _json('PUT', '/api/bid-check/fix/flow/values', {'values': values}));
+
+  /// How the EMD of this tender is covered: 'exempt' (exemption claimed) or 'paid'.
+  Future<FixFlow> fixEmd(String choice) async =>
+      FixFlow.fromJson(await _json('PUT', '/api/bid-check/fix/flow/emd', {'choice': choice}));
+
+  /// The other company papers ticked (file names): they are added at the end of the bid.
+  Future<FixFlow> fixExtra(List<String> names) async =>
+      FixFlow.fromJson(await _json('PUT', '/api/bid-check/fix/flow/extra', {'names': names}));
+
+  /// The work orders ticked (file names): they go into the bid with the experience paper.
+  Future<FixFlow> fixWorks(List<String> names) async =>
+      FixFlow.fromJson(await _json('PUT', '/api/bid-check/fix/flow/works', {'names': names}));
 
   /// "Not now": forgets the progress of this fix.
   Future<FixFlow> fixFlowReset() async =>
@@ -371,6 +387,20 @@ class ApiClient {
     return FixDownload(res.headers['x-file-name'] ?? 'bid', res.bodyBytes);
   }
 
+  /// The file choice of the new bid: any of 'mode' ('one' / 'separate'), 'mb', 'pages', 'placing' {paper id: box key}.
+  Future<FixNewBid> fixNewBidFiles(Map<String, Object> choice) async =>
+      FixNewBid.fromJson(await _json('PUT', '/api/bid-check/fix/flow/newbid/files', choice));
+
+  /// Makes the separate files with the limits kept; the answer lists each file with its size, pages and box.
+  Future<NewBidFilesMade> fixNewBidFilesPrepare() async => NewBidFilesMade.fromJson(
+    await _send('POST', '/api/bid-check/fix/flow/newbid/files/prepare', timeout: const Duration(minutes: 5)),
+  );
+
+  Future<FixDownload> fixNewBidFilesDownload() async {
+    final res = await _request('GET', '/api/bid-check/fix/flow/newbid/files/download', timeout: const Duration(minutes: 5));
+    return FixDownload(res.headers['x-file-name'] ?? 'Bid_Files.zip', res.bodyBytes);
+  }
+
   // ---------------------------------------------------------------- AI Analysis chat
 
   /// The conversation after message `have` (all of it when the chat was cleared) and what is running now.
@@ -383,17 +413,39 @@ class ApiClient {
       _json('POST', '/api/chat/ask', {'text': text, 'best': best});
 
   /// `force` is "Run anyway": skips the warning about a tender that looks wrong for the company.
+  /// `form`: this app shows the bidder's form - bid documents are then drafted only after the form is sent.
   Future<void> chatBid(
     String job,
     int index,
     List<String> refs, {
     bool force = false,
+    bool form = false,
   }) => _json('POST', '/api/chat/bid', {
     'job': job,
     'index': index,
     'refs': refs,
     'force': force,
+    'form': form,
   });
+
+  // ---- the bid documents of chat message [index]: separate PDF files for the portal's upload boxes
+
+  /// The choice as kept: the two limits, the tender's boxes and where each paper goes.
+  Future<NewBidFiles> chatFiles(int index) async =>
+      NewBidFiles.fromJson(await _send('GET', '/api/chat/files?index=$index'));
+
+  /// Any of 'mode', 'mb', 'pages', 'placing' {paper id: box key}.
+  Future<NewBidFiles> chatFilesSet(int index, Map<String, Object> choice) async =>
+      NewBidFiles.fromJson(await _json('PUT', '/api/chat/files?index=$index', choice));
+
+  Future<NewBidFilesMade> chatFilesPrepare(int index) async => NewBidFilesMade.fromJson(
+    await _send('POST', '/api/chat/files/prepare?index=$index', timeout: const Duration(minutes: 5)),
+  );
+
+  Future<FixDownload> chatFilesDownload(int index) async {
+    final res = await _request('GET', '/api/chat/files/download?index=$index', timeout: const Duration(minutes: 5));
+    return FixDownload(res.headers['x-file-name'] ?? 'Bid_Files.zip', res.bodyBytes);
+  }
 
   Future<void> chatStop() => _send('POST', '/api/chat/stop');
 
@@ -519,4 +571,86 @@ class ApiClient {
       ),
     );
   }
+}
+
+/// The bidder's form of a "Create bid documents" message in the chat. It answers the SAME calls as the Fix issues form
+/// ([ApiClient.fixFlow], [ApiClient.fixFlowValues], the papers, [ApiClient.fixCheck] ...), so the form screen works on
+/// either; here they go to the routes of chat message [index]. [fixSave] SENDS the form: the drafting then runs in the
+/// chat. What only Fix issues has (start, the firm question, reset, reopen) just reads the form again.
+class ChatFormApi extends ApiClient {
+  ChatFormApi(this.index);
+  final int index;
+
+  String get _base => '/api/chat/form/$index';
+
+  @override
+  Future<FixFlow> fixFlow() async => FixFlow.fromJson(await _send('GET', _base));
+
+  @override
+  Future<FixFlow> fixFlowStart() => fixFlow();
+
+  @override
+  Future<FixFlow> fixFlowFirm(String firm) => fixFlow();
+
+  @override
+  Future<FixFlow> fixFlowAskFirm() => fixFlow();
+
+  @override
+  Future<FixFlow> fixFlowReset() => fixFlow();
+
+  @override
+  Future<FixFlow> fixReopen() => fixFlow();
+
+  @override
+  Future<FixFlow> fixFlowValues(Map<String, Object> values) async =>
+      FixFlow.fromJson(await _json('PUT', '$_base/values', {'values': values}));
+
+  @override
+  Future<FixFlow> fixEmd(String choice) async => FixFlow.fromJson(await _json('PUT', '$_base/emd', {'choice': choice}));
+
+  @override
+  Future<FixFlow> fixExtra(List<String> names) async => FixFlow.fromJson(await _json('PUT', '$_base/extra', {'names': names}));
+
+  @override
+  Future<FixFlow> fixWorks(List<String> names) async => FixFlow.fromJson(await _json('PUT', '$_base/works', {'names': names}));
+
+  @override
+  Future<List<SavedDoc>> fixSaved() async {
+    final res = await _send('GET', '$_base/saved');
+    return [for (final d in (res['saved'] as List?) ?? const []) SavedDoc.fromJson(d as Map<String, dynamic>)];
+  }
+
+  @override
+  Future<FixFlow> fixPaperFile(int i, String name, Uint8List data) async => FixFlow.fromJson(
+    await _send(
+      'PUT',
+      '$_base/paper/$i/file?name=${Uri.encodeQueryComponent(name)}',
+      body: data,
+      timeout: const Duration(minutes: 3),
+    ),
+  );
+
+  @override
+  Future<FixFlow> fixPaperSaved(int i, String id) async => FixFlow.fromJson(await _json('POST', '$_base/paper/$i/saved', {'id': id}));
+
+  @override
+  Future<FixFlow> fixPaperNa(int i, bool on) async => FixFlow.fromJson(await _json('POST', '$_base/paper/$i/na', {'on': on}));
+
+  @override
+  Future<FixFlow> fixPaperChange(int i) async => FixFlow.fromJson(await _send('POST', '$_base/paper/$i/change'));
+
+  @override
+  Future<MatrixStart> fixMatrixStart(int i) async => MatrixStart.fromJson(await _send('GET', '$_base/paper/$i/matrix'));
+
+  @override
+  Future<FixFlow> fixMatrixMake(int i, List<List<String>> rows) async => FixFlow.fromJson(
+    await _json('POST', '$_base/paper/$i/matrix', {'rows': rows}, timeout: const Duration(minutes: 2)),
+  );
+
+  @override
+  Future<FixCheck> fixCheck() async => FixCheck.fromJson(await _send('GET', '$_base/check'));
+
+  @override
+  Future<FixFlow> fixSave({bool anyway = false}) async =>
+      FixFlow.fromJson(await _json('POST', '$_base/send', {'anyway': anyway}, timeout: const Duration(seconds: 90)));
 }

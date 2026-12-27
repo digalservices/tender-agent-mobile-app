@@ -6,6 +6,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import '../models/chat.dart';
 import '../models/signup.dart';
 import '../models/tender.dart';
+import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/chat_controller.dart';
 import '../services/document_service.dart';
@@ -15,6 +16,8 @@ import '../widgets/table_cards.dart';
 import '../services/tenders_controller.dart';
 import '../theme.dart';
 import '../l10n/l10n.dart';
+import 'chat_files_screen.dart';
+import 'fix_form_screen.dart';
 
 /// The website's AI Analysis page: a hero card with the company's key facts and "Find best tenders for me",
 /// starter questions, and the conversation with the Tender Agent (tender tables with bid-work buttons).
@@ -584,6 +587,56 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     );
   }
 
+  /// The bidder's form of a "Create bid documents" message: the same form as Fix issues, on this message's own
+  /// routes. When it comes back sent, the drafting runs and the chat is read until it is done.
+  Future<void> _openForm(int index) async {
+    final sent = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(builder: (_) => FixFormScreen(api: ChatFormApi(index), chat: true)),
+    );
+    if (sent == true && mounted) {
+      _toast('Your bid documents are being drafted.');
+      await _chat.formSent(index);
+    }
+  }
+
+  /// "Fill the form" under a message that asks for the bidder's papers and details before drafting.
+  Widget _formButton(int index, ChatMessage m) {
+    final form = m.form;
+    if (form == null) return const SizedBox.shrink();
+    if (form.sent || _chat.sentForms.contains(index)) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: TrText(
+          'The form was sent. The bid documents are drafted with it.',
+          key: ValueKey('chat-form-sent-$index'),
+          style: const TextStyle(color: Color(0xFF15803D), fontWeight: FontWeight.w700),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FilledButton.icon(
+            key: ValueKey('chat-form-$index'),
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: _chat.running ? null : () => _openForm(index),
+            icon: const Icon(Icons.edit_note),
+            label: const TrText('Fill the form'),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: TrText(
+              'Add the missing papers and details. The bid documents are drafted after you send the form.',
+              style: TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _exportButton(int index, ChatMessage m) {
     if (m.export.isEmpty) return const SizedBox.shrink();
     final word = m.export == 'docx';
@@ -604,6 +657,20 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
               child: TrText(
                 'Uses the letterhead, signature and seal saved in Settings.',
                 style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+            ),
+          // the same bid as separate PDF files, one for each upload box of the portal, each within the limit
+          if (word)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: OutlinedButton.icon(
+                key: ValueKey('chat-files-$index'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => ChatFilesScreen(api: _chat.api, index: index)),
+                ),
+                icon: const Icon(Icons.archive_outlined),
+                label: const TrText('Separate files for the portal'),
               ),
             ),
         ],
@@ -653,6 +720,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
           const SizedBox(height: 6),
           _answerBody(m.text),
           _exportButton(index, m),
+          _formButton(index, m),
           _tenderList(index, m),
           _confirmButtons(index, m),
         ],
