@@ -1213,6 +1213,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import '../models/tender.dart';
+import '../widgets/stat_info.dart';
 import '../models/tender_filters.dart';
 import '../services/company_service.dart';
 import '../services/tenders_controller.dart';
@@ -1239,7 +1240,11 @@ class DashboardScreen extends StatefulWidget {
     required this.onOpenTenders,
     required this.onOpenSaved,
     required this.onAsk,
+    this.onBid,
   });
+
+  /// "Want to bid on this tender?" in the panel: opens AI Analysis with that tender chosen.
+  final void Function(Tender tender)? onBid;
   final User user;
   final TendersController controller;
 
@@ -1608,6 +1613,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       onSave: () => _toggleSaved(selected),
                       onRefresh: c.load,
                       onAsk: widget.onAsk,
+                      onBid: widget.onBid,
+                      // (no card tapped, or the tapped one has left the list: the app's own choice)
+                      best: _selectedId == null || c.live(_selectedId!) == null,
                     ),
                   ),
                 const SizedBox(height: 12),
@@ -1675,6 +1683,8 @@ class _StatTile extends StatelessWidget {
           ),
           InkWell(
             onTap: onTap,
+            // (a phone has no hover: holding the card, or its small "i", says what the number means)
+            onLongPress: () => showStatInfo(context, label),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -1701,14 +1711,25 @@ class _StatTile extends StatelessWidget {
                         ),
                     ],
                   ),
-                  Text(
-                    value == null ? '–' : _format(value!),
-                    style: text.headlineSmall?.copyWith(
-                      color: AppColors.ink,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.5,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          value == null ? '–' : _format(value!),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.headlineSmall?.copyWith(
+                            color: AppColors.ink,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      // (beside the number, not the label: "Closing soon" needs the whole width of its line)
+                      StatInfoButton(label),
+                    ],
                   ),
                 ],
               ),

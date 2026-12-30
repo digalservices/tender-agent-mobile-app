@@ -2191,24 +2191,29 @@ class _LandingScreenState extends State<LandingScreen> {
                                 ],
                               ),
                             ),
+                            // (28 Dec: the line is made smaller when it is wider than the screen - it
+                            // overflowed by 249 px in the tests - and is unchanged where it fits)
                             const Center(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.lock_outline,
-                                    size: 15,
-                                    color: BidLight.text,
-                                  ),
-                                  SizedBox(width: 6),
-                                  TrText(
-                                    'Private. Files auto-delete after the check.',
-                                    style: TextStyle(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.lock_outline,
+                                      size: 15,
                                       color: BidLight.text,
-                                      fontSize: 13,
                                     ),
-                                  ),
-                                ],
+                                    SizedBox(width: 6),
+                                    TrText(
+                                      'Private. Files auto-delete after the check.',
+                                      style: TextStyle(
+                                        color: BidLight.text,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],

@@ -114,13 +114,13 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
     }
   }
 
-  Future<void> _download() async {
+  Future<void> _download({bool pdf = false}) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final f = await widget.api.fixNewBidDownload();
+      final f = await widget.api.fixNewBidDownload(pdf: pdf);
       final err = await widget.save(f.name, f.bytes);
       if (err != null && mounted) setState(() => _error = err);
     } catch (e) {
@@ -177,7 +177,11 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
   /// The download of a finished draft: the question "one file or separate files", and for separate files the two
   /// limits, the boxes with their papers (a paper can be moved), Prepare, each file's line and the zip.
   List<Widget> _files(FixNewBid n) {
-    final word = FilledButton(key: const ValueKey('nb-download'), onPressed: _busy ? null : _download, child: const TrText('Download bid document (Word)'));
+    // both types: the Word file, and the same bid as PDF
+    final word = Wrap(spacing: 8, runSpacing: 6, children: [
+      FilledButton(key: const ValueKey('nb-download'), onPressed: _busy ? null : () => _download(), child: const TrText('Download bid document (Word)')),
+      OutlinedButton(key: const ValueKey('nb-download-pdf'), onPressed: _busy ? null : () => _download(pdf: true), child: const TrText('Download as PDF')),
+    ]);
     final f = n.files;
     if (f == null) return [word];
     final keys = f.slots.keys.toList();
@@ -221,6 +225,8 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
                   style: const TextStyle(color: AppColors.muted, fontSize: 13.5, height: 1.4),
                 ),
               ),
+        // the limit for ONE file: the portal's rule the files are made to fit, in the server's words
+        if (f.rule.isNotEmpty) _note(f.rule, key: const ValueKey('nb-files-rule')),
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
@@ -228,7 +234,7 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
               key: const ValueKey('nb-files-mb'),
               controller: _mb,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: tr('Limit for each file (MB)'), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+              decoration: InputDecoration(labelText: tr('Your own limit: size of one file (MB)'), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
               onChanged: (_) {
                 if (_made != null) setState(() => _made = null);
               },
@@ -240,7 +246,7 @@ class _FixNewBidScreenState extends State<FixNewBidScreen> {
               key: const ValueKey('nb-files-pages'),
               controller: _pages,
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: tr('Limit for each file (pages)'), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+              decoration: InputDecoration(labelText: tr('Your own limit: pages in one file'), isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
               onChanged: (_) {
                 if (_made != null) setState(() => _made = null);
               },

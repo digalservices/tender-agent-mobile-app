@@ -382,8 +382,9 @@ class ApiClient {
 
   Future<FixNewBid> fixNewBidReset() async => FixNewBid.fromJson(await _send('POST', '/api/bid-check/fix/flow/newbid/reset'));
 
-  Future<FixDownload> fixNewBidDownload() async {
-    final res = await _request('GET', '/api/bid-check/fix/flow/newbid/download', timeout: const Duration(minutes: 5));
+  /// The new bid as one file: Word, or - with [pdf] - the same bid as PDF.
+  Future<FixDownload> fixNewBidDownload({bool pdf = false}) async {
+    final res = await _request('GET', '/api/bid-check/fix/flow/newbid/download${pdf ? '?pdf=true' : ''}', timeout: const Duration(minutes: 5));
     return FixDownload(res.headers['x-file-name'] ?? 'bid', res.bodyBytes);
   }
 
@@ -428,6 +429,14 @@ class ApiClient {
     'form': form,
   });
 
+  /// "Want to bid on this tender?" on the Dashboard: the server puts the tender into the chat (no AI) and says which
+  /// message carries it, so the chat's own bid buttons work on it.
+  Future<(int, String)> chatPick(String id) async {
+    final r = await _json('POST', '/api/chat/pick', {'id': id});
+    final index = r['index'];
+    return (index is int ? index : -1, '${r['ref'] ?? id}');
+  }
+
   // ---- the bid documents of chat message [index]: separate PDF files for the portal's upload boxes
 
   /// The choice as kept: the two limits, the tender's boxes and where each paper goes.
@@ -451,11 +460,25 @@ class ApiClient {
 
   Future<void> chatClear() => _send('DELETE', '/api/chat');
 
+  /// The rows of "History": one for each tender worked on in the chat.
+  Future<List<ChatThreadRow>> chatHistory() async {
+    final got = await _send('GET', '/api/chat/history');
+    return [
+      for (final r in (got['rows'] as List? ?? const []))
+        ChatThreadRow.fromJson(Map<String, dynamic>.from(r as Map)),
+    ];
+  }
+
+  /// Delete the ticked threads of the chat (their messages and the files made in them). Cannot be undone.
+  Future<void> chatHistoryDelete(List<String> labels) =>
+      _json('POST', '/api/chat/history/delete', {'labels': labels});
+
   /// The Word / Excel file for an answer, built on the server (letterhead, signature, seal, enclosures).
-  Future<ChatDownload> chatExport(int index) async {
+  /// With [pdf]: the bid documents as PDF in place of Word.
+  Future<ChatDownload> chatExport(int index, {bool pdf = false}) async {
     final res = await _request(
       'GET',
-      '/api/chat/export?index=$index',
+      '/api/chat/export?index=$index${pdf ? '&pdf=true' : ''}',
       timeout: const Duration(minutes: 3),
     );
     var attached = <String>[], missing = <String>[], name = 'bid.docx';
@@ -578,13 +601,18 @@ class ApiClient {
 /// either; here they go to the routes of chat message [index]. [fixSave] SENDS the form: the drafting then runs in the
 /// chat. What only Fix issues has (start, the firm question, reset, reopen) just reads the form again.
 class ChatFormApi extends ApiClient {
-  ChatFormApi(this.index);
+  ChatFormApi(this.index, {this.again = false});
   final int index;
+
+  /// "Open the form again" under drafted bid documents: the sent form is read ready to be changed, and [fixSave]
+  /// creates the documents once more.
+  final bool again;
 
   String get _base => '/api/chat/form/$index';
 
   @override
-  Future<FixFlow> fixFlow() async => FixFlow.fromJson(await _send('GET', _base));
+  Future<FixFlow> fixFlow() async =>
+      FixFlow.fromJson(again ? await _send('POST', '$_base/again') : await _send('GET', _base));
 
   @override
   Future<FixFlow> fixFlowStart() => fixFlow();
@@ -652,5 +680,5 @@ class ChatFormApi extends ApiClient {
 
   @override
   Future<FixFlow> fixSave({bool anyway = false}) async =>
-      FixFlow.fromJson(await _json('POST', '$_base/send', {'anyway': anyway}, timeout: const Duration(seconds: 90)));
+      FixFlow.fromJson(await _json('POST', '$_base/send', {'anyway': anyway, if (again) 'again': true}, timeout: const Duration(seconds: 90)));
 }

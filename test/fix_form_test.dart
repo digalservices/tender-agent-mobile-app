@@ -6,6 +6,8 @@ import 'package:tender_agent_mobile/l10n/l10n.dart';
 import 'package:tender_agent_mobile/models/fix_flow.dart';
 import 'package:tender_agent_mobile/screens/fix_form_screen.dart';
 import 'package:tender_agent_mobile/services/api_client.dart';
+import 'package:tender_agent_mobile/services/document_service.dart';
+import 'package:tender_agent_mobile/services/paper_view.dart';
 
 Map<String, dynamic> _form() => {
   'tender': {'ref': 'T-9', 'title': 'Water supply O&M'},
@@ -187,9 +189,14 @@ Map<String, dynamic> _emdForm(String choice, {String wrong = '', bool allowed = 
   };
 }
 
-Widget _screen(FlowApi api, {PaperPicker? pick}) => MaterialApp(
+Widget _screen(FlowApi api, {PaperPicker? pick, PaperViewer? view}) => MaterialApp(
   key: UniqueKey(),
-  home: FixFormScreen(api: api, pollEvery: const Duration(milliseconds: 10), pick: pick ?? (() async => null)),
+  home: FixFormScreen(
+    api: api,
+    pollEvery: const Duration(milliseconds: 10),
+    pick: pick ?? (() async => null),
+    view: view ?? ((_) async => null),
+  ),
 );
 
 void main() {
@@ -225,6 +232,94 @@ void main() {
     expect((t.widget(find.byKey(const ValueKey('paper-state-2'))) as TrText).data, 'Please check');
     expect(find.text('expired on 11/03/2025'), findsOneWidget);
     expect(find.text('We prepare this'), findsOneWidget);
+  });
+
+  testWidgets('a paper to check says the problem and what to do', (t) async {
+    phone(t);
+    final form = _form();
+    (form['papers'] as List)[2] = {
+      'i': 2, 'name': 'Lic', 'title': 'Licence', 'state': 'check', 'file': 'lic.pdf', 'note': 'expired on 11/03/2025',
+      'problem': 'Expired on 11/03/2025.', 'todo': 'Upload the right paper. If you leave it, this file is attached as it is.',
+    };
+    await t.pumpWidget(_screen(FlowApi([{'step': 'form', 'form': form}])));
+    await t.pumpAndSettle();
+    final problem = t.widget<TrText>(find.byKey(const ValueKey('paper-problem-2')));
+    expect(problem.data, 'Problem: {why}');
+    expect(problem.args, {'why': 'Expired on 11/03/2025.'});
+    final todo = t.widget<TrText>(find.byKey(const ValueKey('paper-todo-2')));
+    expect(todo.args, {'how': 'Upload the right paper. If you leave it, this file is attached as it is.'});
+    expect(find.text('expired on 11/03/2025'), findsNothing); // (the old single line is not shown beside them)
+    expect(find.byKey(const ValueKey('paper-problem-0')), findsNothing); // a found paper has no such lines
+  });
+
+  group('View (29 Dec: the phone only named a paper\'s file; the website shows it)', () {
+    Map<String, dynamic> withOwnBidPage() {
+      final form = _form();
+      (form['papers'] as List).add({'i': 7, 'name': 'Turnover', 'title': 'Turnover', 'state': 'found', 'file': 'In your bid: Bidder Turnover'});
+      return form;
+    }
+
+    testWidgets('a paper with a saved file has View; a missing paper and a page of the own bid have none', (t) async {
+      phone(t);
+      await t.pumpWidget(_screen(FlowApi([{'step': 'form', 'form': withOwnBidPage()}])));
+      await t.pumpAndSettle();
+      for (final k in ['paper-view-0', 'paper-view-2', 'paper-view-6']) {
+        expect(find.byKey(ValueKey(k), skipOffstage: false), findsOneWidget, reason: k); // found, to check, just chosen
+      }
+      for (final k in ['paper-view-1', 'paper-view-3', 'paper-view-7']) {
+        expect(find.byKey(ValueKey(k), skipOffstage: false), findsNothing, reason: k); // missing, made by us, in the bid
+      }
+    });
+
+    testWidgets('View opens that paper\'s file', (t) async {
+      phone(t);
+      final asked = <String>[];
+      await t.pumpWidget(
+        _screen(
+          FlowApi([{'step': 'form', 'form': _form()}]),
+          view: (name) async {
+            asked.add(name);
+            return null;
+          },
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const ValueKey('paper-view-2')));
+      await t.tap(find.byKey(const ValueKey('paper-view-2')));
+      await t.pumpAndSettle();
+      expect(asked, ['lic.pdf']);
+      expect(find.byKey(const ValueKey('fx-error')), findsNothing);
+    });
+
+    testWidgets('a paper that cannot be opened says why', (t) async {
+      phone(t);
+      await t.pumpWidget(
+        _screen(FlowApi([{'step': 'form', 'form': _form()}]), view: (name) async => '$name is not among your saved documents.'),
+      );
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const ValueKey('paper-view-0')));
+      await t.tap(find.byKey(const ValueKey('paper-view-0')));
+      await t.pumpAndSettle();
+      expect(t.widget<Text>(find.byKey(const ValueKey('fx-error'))).data, 'pan.pdf is not among your saved documents.');
+    });
+
+    test('the file a form names is found among the saved documents', () {
+      final docs = [
+        CompanyDocument(id: 'a', name: 'PAN Card.pdf', size: 1),
+        CompanyDocument(id: 'b', name: 'GST.pdf', size: 1),
+      ];
+      expect(matchPaper('PAN Card.pdf', docs)?.id, 'a');
+      expect(matchPaper('pan card.PDF', docs)?.id, 'a'); // capitals do not matter
+      expect(matchPaper('GST', docs)?.id, 'b'); // nor a dropped ending
+      expect(matchPaper('Udyam.pdf', docs), isNull);
+      expect(matchPaper('', docs), isNull);
+    });
+
+    test('a page of the bidder\'s own bid is not a saved file', () {
+      expect(canViewPaper('pan.pdf'), isTrue);
+      expect(canViewPaper('In your bid: Bidder Turnover'), isFalse);
+      expect(canViewPaper(''), isFalse);
+    });
   });
 
   group('work orders', () {
@@ -558,6 +653,66 @@ void main() {
       await t.tap(find.byKey(const ValueKey('fx-save')));
       await t.pumpAndSettle();
       expect(api.saved!['Past work'], [['NALCO'], ['MCL']]);
+    });
+  });
+
+  group('a saved file the app kept out of the bid', () {
+    Map<String, dynamic> withAside({String file = 'gst-2024.pdf', bool na = false}) {
+      final form = _form();
+      (form['papers'] as List)[1] = {
+        'i': 1,
+        'name': 'GST',
+        'title': 'GST certificate',
+        'state': na ? 'na' : 'missing',
+        'hint': 'Your saved file $file was not attached: It is in the name of another firm.',
+        'aside_file': file,
+        'na': na,
+        'may_na': na,
+      };
+      return form;
+    }
+
+    test('the form reads the file that was set aside; an older server sends none', () {
+      expect(FixForm.fromJson(withAside()).papers[1].asideFile, 'gst-2024.pdf');
+      expect(FixForm.fromJson(_form()).papers.every((p) => p.asideFile.isEmpty), isTrue);
+    });
+
+    testWidgets('it says why, and "Use ... anyway" puts that file in the paper\'s place', (t) async {
+      phone(t);
+      final api = FlowApi([{'step': 'form', 'form': withAside()}]);
+      await t.pumpWidget(_screen(api));
+      await t.pumpAndSettle();
+      expect(find.textContaining('was not attached', skipOffstage: false), findsOneWidget);
+      final use = find.byKey(const ValueKey('paper-use-aside-1'), skipOffstage: false);
+      expect(use, findsOneWidget);
+      expect(find.text('Use gst-2024.pdf anyway', skipOffstage: false), findsOneWidget);
+      await t.ensureVisible(use);
+      await t.tap(use);
+      await t.pumpAndSettle();
+      expect(api.calls, containsAllInOrder(['saved-list', 'saved:1:d1']));
+    });
+
+    testWidgets('a file that has left the saved documents: said, and nothing is attached', (t) async {
+      phone(t);
+      final api = FlowApi([{'step': 'form', 'form': withAside(file: 'old-licence.pdf')}]);
+      await t.pumpWidget(_screen(api));
+      await t.pumpAndSettle();
+      final use = find.byKey(const ValueKey('paper-use-aside-1'), skipOffstage: false);
+      await t.ensureVisible(use);
+      await t.tap(use);
+      await t.pumpAndSettle();
+      expect(find.textContaining('is no longer in your saved documents', skipOffstage: false), findsOneWidget);
+      expect(api.calls.where((c) => c.startsWith('saved:')), isEmpty);
+    });
+
+    testWidgets('no file set aside, or the paper marked not applicable: no such button', (t) async {
+      phone(t);
+      await t.pumpWidget(_screen(FlowApi([{'step': 'form', 'form': _form()}])));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('paper-use-aside-1'), skipOffstage: false), findsNothing);
+      await t.pumpWidget(_screen(FlowApi([{'step': 'form', 'form': withAside(na: true)}])));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('paper-use-aside-1'), skipOffstage: false), findsNothing);
     });
   });
 

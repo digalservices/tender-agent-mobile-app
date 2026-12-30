@@ -9,14 +9,19 @@ import '../models/tender.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
 import '../services/chat_controller.dart';
+import '../services/chat_view.dart';
 import '../services/document_service.dart';
 import '../models/md_table.dart';
 import '../services/tender_files.dart';
+import '../widgets/scroll_box.dart';
+import '../widgets/status_list.dart';
 import '../widgets/table_cards.dart';
+import '../widgets/table_list.dart';
 import '../services/tenders_controller.dart';
 import '../theme.dart';
 import '../l10n/l10n.dart';
 import 'chat_files_screen.dart';
+import 'chat_history_screen.dart';
 import 'fix_form_screen.dart';
 
 /// The website's AI Analysis page: a hero card with the company's key facts and "Find best tenders for me",
@@ -154,9 +159,9 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     );
   }
 
-  Future<void> _download(int index) async {
+  Future<void> _download(int index, {bool pdf = false}) async {
     _toast('Preparing your file...');
-    final (err, note) = await _chat.download(index);
+    final (err, note) = await _chat.download(index, pdf: pdf);
     if (!mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     if (err != null) _toast(err, error: true);
@@ -177,37 +182,86 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
     }
   }
 
-  Future<void> _newChat({bool confirm = false}) async {
+  /// "New chat": an empty page. Nothing is deleted - every tender worked on stays in History. (With a server that
+  /// does not sort the chat by tender yet, it clears the chat as before.)
+  Future<void> _newChat() async {
     if (_chat.running) {
       _toast('Wait for the AI to finish first.', error: true);
       return;
     }
-    if (confirm) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: const TrText('Delete chat history'),
-          content: const TrText(
-            'This clears the conversation and removes it from your account. This can\'t be undone.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const TrText('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(100, 44)),
-              onPressed: () => Navigator.pop(c, true),
-              child: const TrText('Delete'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return;
+    if (_chat.threaded || _chat.messages.isEmpty) {
+      _chat.newChat();
+      return;
     }
     final err = await _chat.clear();
     if (err != null) _toast(err, error: true);
   }
+
+  Future<void> _openHistory() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => ChatHistoryScreen(chat: _chat)),
+    );
+  }
+
+  /// The line above a thread: "[BID NO 123] Security ...", "General questions", "Earlier searches".
+  String _threadTitle(String label) {
+    if (label == generalThread) return tr('General questions');
+    if (label == searchThread) return tr('Earlier searches');
+    var name = '';
+    for (final m in _chat.messages) {
+      final form = m.form;
+      if (form != null && form.ref == label && form.title.isNotEmpty) {
+        name = form.title;
+        break;
+      }
+      if (name.isEmpty) {
+        for (final t in m.tenders) {
+          if (t.ref == label && t.title.isNotEmpty) name = t.title;
+        }
+      }
+    }
+    return name.isEmpty ? '[BID NO $label]' : '[BID NO $label] $name';
+  }
+
+  /// "Older / Page 2 of 4 / Newer" for a thread of more than one page (above and below its messages: [where]).
+  Widget _pager(ChatView v, ChatPage pg, String where) => Row(
+    key: ValueKey('chat-pager-$where'),
+    children: [
+      TextButton.icon(
+        key: ValueKey('chat-older-$where'),
+        onPressed: pg.number <= 1 ? null : () => _chat.turnPage(v, pg.number - 1),
+        icon: const Icon(Icons.chevron_left, size: 18),
+        label: const TrText('Older'),
+      ),
+      TrText(
+        'Page {n} of {total}',
+        args: {'n': pg.number, 'total': pg.total},
+        style: const TextStyle(fontSize: 12, color: Colors.black54),
+      ),
+      TextButton.icon(
+        key: ValueKey('chat-newer-$where'),
+        onPressed: pg.number >= pg.total ? null : () => _chat.turnPage(v, pg.number + 1),
+        icon: const Icon(Icons.chevron_right, size: 18),
+        label: const TrText('Newer'),
+      ),
+    ],
+  );
+
+  /// The heading of the thread shown under the search, with the page turner when the thread is long.
+  Widget _threadHead(ChatView v, ChatPage pg) => Padding(
+    padding: const EdgeInsets.only(top: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _threadTitle(v.thread),
+          key: const ValueKey('chat-thread-title'),
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        ),
+        if (pg.total > 1 && !_chat.running) _pager(v, pg, 'top'),
+      ],
+    ),
+  );
 
   // ------------------------------------------------------------------ pieces
 
@@ -403,8 +457,22 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       children: [
         for (final (isTable, chunk) in parts)
           if (chunk.trim().isNotEmpty)
-            isTable && (parseMdTable(chunk)?.isTenderTable ?? false)
+            isTable && (parseMdTable(chunk)?.isStatusTable ?? false)
+                // the eligibility table: the count, the rows with a problem, and "See all" for the rest
+                ? StatusList(
+                    table: parseMdTable(chunk)!,
+                    style: _mdStyle,
+                    onTapLink: _onLink,
+                  )
+                : isTable && (parseMdTable(chunk)?.isTenderTable ?? false)
                 ? TableCards(
+                    table: parseMdTable(chunk)!,
+                    style: _mdStyle,
+                    onTapLink: _onLink,
+                  )
+                : isTable && (parseMdTable(chunk)?.isListTable ?? false)
+                // a narrow table (the documents enclosed with a letter): a list that fits the screen
+                ? TableList(
                     table: parseMdTable(chunk)!,
                     style: _mdStyle,
                     onTapLink: _onLink,
@@ -510,15 +578,32 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 10),
-        TrText(
-          'Tick the tenders to prepare bids for',
-          style: Theme.of(context).textTheme.labelMedium,
+        Row(
+          children: [
+            Expanded(
+              child: TrText(
+                'Choose one tender',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+            ),
+            TrText(
+              m.tenders.length == 1 ? '1 tender found' : '{n} tenders found',
+              args: {'n': m.tenders.length},
+              key: ValueKey('tender-count-$index'),
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+          ],
         ),
+        // four tenders or more: a box of about three rows that scrolls, so the bid buttons stay close under it
+        ScrollBox(children: [
         for (final t in m.tenders)
           Card(
             margin: const EdgeInsets.only(top: 6),
+            // (the chosen one is shaded: easy to find again after scrolling)
+            color: picked.contains(t.ref) ? const Color(0xFFE8F0FE) : null,
             child: CheckboxListTile(
               dense: true,
+              checkboxShape: const CircleBorder(), // (round: one is chosen, not many)
               value: picked.contains(t.ref),
               // no ticking while the AI works (as on the website): the ticks stay as they are until it has finished
               onChanged: _chat.running
@@ -544,6 +629,7 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
               ),
             ),
           ),
+        ]),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -589,13 +675,17 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
 
   /// The bidder's form of a "Create bid documents" message: the same form as Fix issues, on this message's own
   /// routes. When it comes back sent, the drafting runs and the chat is read until it is done.
-  Future<void> _openForm(int index) async {
+  /// [again]: "Open the form again" under drafted bid documents - the sent form, to change and send once more.
+  Future<void> _openForm(int index, {bool again = false}) async {
     final sent = await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(builder: (_) => FixFormScreen(api: ChatFormApi(index), chat: true)),
+      MaterialPageRoute<bool>(builder: (_) => FixFormScreen(api: ChatFormApi(index, again: again), chat: true, again: again)),
     );
     if (sent == true && mounted) {
-      _toast('Your bid documents are being drafted.');
+      _toast(again ? 'Your bid documents are being updated.' : 'Your bid documents are being drafted.');
       await _chat.formSent(index);
+    } else if (mounted) {
+      // (closed without sending: the message's list of what is still needed follows the form)
+      await _chat.formChanged(index);
     }
   }
 
@@ -645,12 +735,45 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // first the way back (a paper forgotten is added in the form); the download buttons end the message
+          if (word && _chat.again[index] != null) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: OutlinedButton.icon(
+                key: ValueKey('chat-again-$index'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: _chat.running ? null : () => _openForm(_chat.again[index]!, again: true),
+                icon: const Icon(Icons.edit_note),
+                label: const TrText('Open the form again'),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: TrText(
+                'Forgot a paper, or want to change one? Open the form and change it there.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
             onPressed: () => _download(index),
             icon: const Icon(Icons.download),
             label: TrText(word ? 'Download as Word' : 'Download as Excel'),
           ),
+          // both types: the same bid as PDF, ready to upload
+          if (word)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: OutlinedButton.icon(
+                key: ValueKey('chat-pdf-$index'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: () => _download(index, pdf: true),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: const TrText('Download as PDF'),
+              ),
+            ),
           if (word)
             const Padding(
               padding: EdgeInsets.only(top: 4),
@@ -917,11 +1040,10 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
         label: const TrText('New chat'),
       ),
       TextButton.icon(
-        onPressed: _chat.messages.isEmpty || _chat.running
-            ? null
-            : () => _newChat(confirm: true),
-        icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-        label: const TrText('Delete history'),
+        key: const ValueKey('chat-history'),
+        onPressed: _chat.messages.isEmpty || !_chat.threaded ? null : _openHistory,
+        icon: const Icon(Icons.history, size: 18),
+        label: const TrText('History'),
       ),
     ],
   );
@@ -929,6 +1051,9 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
   @override
   Widget build(BuildContext context) {
     final messages = _chat.messages;
+    // The newest search stays on top; under it one thread (a tender's own chat), a page of it. See chat_view.dart.
+    final v = _chat.view;
+    final pg = _chat.pageOf(v);
     return Column(
       children: [
         Expanded(
@@ -979,8 +1104,11 @@ class _AiAnalysisScreenState extends State<AiAnalysisScreen> {
                   padding: EdgeInsets.all(24),
                   child: Center(child: CircularProgressIndicator()),
                 ),
-              if (_chat.loaded && messages.isEmpty) _suggestions(),
-              for (final (i, m) in messages.indexed) _bubble(i, m),
+              if (_chat.loaded && v.isEmpty) _suggestions(),
+              for (final i in v.pinned) _bubble(i, messages[i]),
+              if (v.thread.isNotEmpty) _threadHead(v, pg),
+              for (final i in pg.idxs) _bubble(i, messages[i]),
+              if (v.thread.isNotEmpty && pg.total > 1 && !_chat.running) _pager(v, pg, 'end'),
               if (_chat.running) _status(),
             ],
           ),

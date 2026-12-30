@@ -33,6 +33,14 @@ class Pill extends StatelessWidget {
   );
 }
 
+/// The risk label of a card: "High risk: turnover too low for this value". The server's risk is about money only
+/// (30 Dec) - the days left are said by [dueText]. "Low" needs no reason.
+String riskText(Tender t) {
+  final level = tr('{risk} risk', {'risk': tr(t.risk)});
+  if (t.risk == 'Low' || t.riskReason.trim().isEmpty) return level;
+  return '$level: ${tr(t.riskReason)}';
+}
+
 String dueText(Tender t) {
   final left = t.daysLeft;
   if (t.deadline == null) return tr('Due date not stated');
@@ -174,7 +182,7 @@ class TenderCard extends StatelessWidget {
                       ),
                     ),
                     Pill(tr('{match}% match', {'match': t.match}), matchColor(t.match)),
-                    Pill(tr('{risk} risk', {'risk': tr(t.risk)}), riskColor(t.risk)),
+                    Pill(riskText(t), riskColor(t.risk), key: const ValueKey('risk-pill')),
                   ],
                 ),
               ),

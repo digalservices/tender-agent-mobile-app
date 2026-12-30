@@ -260,10 +260,22 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                               height: 24,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : IconButton(
-                              tooltip: tr('Delete'),
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => _delete(d),
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // (a tap on the row opened the paper already, but nothing said so: 29 Dec)
+                                IconButton(
+                                  key: ValueKey('doc-view-${d.id}'),
+                                  tooltip: tr('View'),
+                                  icon: const Icon(Icons.visibility_outlined),
+                                  onPressed: () => _open(d),
+                                ),
+                                IconButton(
+                                  tooltip: tr('Delete'),
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: () => _delete(d),
+                                ),
+                              ],
                             ),
                     ),
                   );

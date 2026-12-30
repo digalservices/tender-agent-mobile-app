@@ -27,7 +27,11 @@ void main() {
         'value_cr': 1.5,
         'match': 90,
         'risk': 'High',
-        'risk_reason': 'closes today',
+        'risk_reason': 'turnover too low for this value',
+        'documents': [
+          {'label': 'Audited balance sheet & P&L (last 3 years)', 'have': true},
+          {'label': 'Class 3 DSC', 'have': false},
+        ],
       });
       await tester.pumpWidget(
         MaterialApp(
@@ -46,6 +50,8 @@ void main() {
                     onSave: () {},
                     onRefresh: () async {},
                     onAsk: (_) {},
+                    onBid: (_) {},
+                    best: true,
                   ),
                 ),
               ),

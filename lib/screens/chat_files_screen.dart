@@ -139,6 +139,8 @@ class _ChatFilesScreenState extends State<ChatFilesScreen> {
                 args: {'boxes': f.boxes.join(', ')},
                 key: const ValueKey('cf-boxes'),
               ),
+        // the limit for ONE file: the portal's rule the files are made to fit, in the server's words
+        if (f.rule.isNotEmpty) _note(f.rule, key: const ValueKey('cf-rule')),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -147,7 +149,7 @@ class _ChatFilesScreenState extends State<ChatFilesScreen> {
                 key: const ValueKey('cf-mb'),
                 controller: _mb,
                 keyboardType: TextInputType.number,
-                decoration: _box('Limit for each file (MB)'),
+                decoration: _box('Your own limit: size of one file (MB)'),
                 onChanged: (_) {
                   if (_made != null) setState(() => _made = null);
                 },
@@ -159,7 +161,7 @@ class _ChatFilesScreenState extends State<ChatFilesScreen> {
                 key: const ValueKey('cf-pages'),
                 controller: _pages,
                 keyboardType: TextInputType.number,
-                decoration: _box('Limit for each file (pages)'),
+                decoration: _box('Your own limit: pages in one file'),
                 onChanged: (_) {
                   if (_made != null) setState(() => _made = null);
                 },

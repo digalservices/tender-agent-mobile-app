@@ -9,6 +9,8 @@ class FixPaper {
       state = '${j['state'] ?? 'missing'}',
       file = '${j['file'] ?? ''}',
       note = '${j['note'] ?? ''}',
+      problem = '${j['problem'] ?? ''}',
+      todo = '${j['todo'] ?? ''}',
       hint = '${j['hint'] ?? ''}',
       handNote = '${j['hand_note'] ?? ''}',
       matrix = j['matrix'] == true,
@@ -16,10 +18,18 @@ class FixPaper {
       na = j['na'] == true,
       picked = j['picked'] == true,
       isNew = j['new'] == true,
-      emd = '${j['emd'] ?? ''}';
+      emd = '${j['emd'] ?? ''}',
+      asideFile = '${j['aside_file'] ?? ''}';
 
   final int i;
   final String name, title, file, note, hint, handNote;
+
+  /// A saved file the app found for this paper but did not attach (it is in another firm's name, or the paper was
+  /// judged not needed): the form offers "Use <file> anyway". '' when there is none, or once a file is chosen.
+  final String asideFile;
+
+  /// For a paper to check: what is wrong, as one sentence, and what the bidder does about it ('' from an older server).
+  final String problem, todo;
 
   /// 'exempt' (the EMD exemption certificate) or 'paid' (the EMD payment proof): a paper of the EMD card, shown there
   /// and only with the choice it goes with. '' for every other paper.
@@ -106,6 +116,30 @@ class FixEmd {
   final bool allowed;
 }
 
+/// One part of "Your bid will hold": a title ("Papers attached (3)"), its lines, and a tone - 'red' for what is still
+/// missing, 'ok' for "Nothing is missing.", '' otherwise. [note] is a small line under the part.
+class HoldsPart {
+  HoldsPart.fromJson(Map<String, dynamic> j)
+    : title = '${j['title'] ?? ''}',
+      tone = '${j['tone'] ?? ''}',
+      note = '${j['note'] ?? ''}',
+      items = [for (final i in (j['items'] as List?) ?? const []) '$i'];
+  final String title, tone, note;
+  final List<String> items;
+}
+
+/// "Your bid will hold": the whole bid as the form stands now - the letters the AI will write, the papers attached,
+/// what is still missing - made by the server (the same list as on the website), only for reading.
+class FixHolds {
+  FixHolds.fromJson(Map<String, dynamic> j)
+    : title = '${j['title'] ?? ''}',
+      count = '${j['count'] ?? ''}',
+      last = '${j['last'] ?? ''}',
+      parts = [for (final p in (j['parts'] as List?) ?? const []) HoldsPart.fromJson(p as Map<String, dynamic>)];
+  final String title, count, last;
+  final List<HoldsPart> parts;
+}
+
 class FixForm {
   FixForm.fromJson(Map<String, dynamic> j)
     : tenderRef = '${(j['tender'] as Map?)?['ref'] ?? ''}',
@@ -135,12 +169,18 @@ class FixForm {
       saved = j['saved'] == true,
       note = '${j['note'] ?? ''}',
       done = '${j['done'] ?? ''}',
+      holds = j['holds'] is Map<String, dynamic> && (j['holds'] as Map<String, dynamic>).isNotEmpty
+          ? FixHolds.fromJson(j['holds'] as Map<String, dynamic>)
+          : null,
       emd = j['emd'] is Map<String, dynamic> && (j['emd'] as Map<String, dynamic>).isNotEmpty
           ? FixEmd.fromJson(j['emd'] as Map<String, dynamic>)
           : null;
 
   /// The EMD question; null when the tender asks for no EMD (or the server is an older one).
   final FixEmd? emd;
+
+  /// "Your bid will hold"; null from a server that does not send it yet.
+  final FixHolds? holds;
 
   final String tenderRef, tenderTitle, firm, alert, done, note;
   final bool saved;
@@ -170,10 +210,24 @@ class FixFlow {
       current = '${j['current'] ?? ''}',
       canChangeFirm = j['can_change_firm'] == true,
       sent = j['sent'] == true,
+      again = j['again'] == true,
+      againWarning = '${j['again_warning'] ?? ''}',
+      againKind = '${j['again_kind'] ?? ''}',
+      againWords = '${j['again_words'] ?? ''}',
       form = j['form'] is Map<String, dynamic> ? FixForm.fromJson(j['form'] as Map<String, dynamic>) : null;
 
   /// The chat's form only: it was sent, and the bid documents are drafted in the chat.
   final bool sent;
+
+  /// The chat's form only: the documents are drafted and this form may be sent once more ("Open the form again");
+  /// [againWarning] says what creating again means.
+  final bool again;
+  final String againWarning;
+
+  /// What sending the form does now, when [again]: 'papers' - only papers were changed, the letters are kept as they
+  /// are; 'create' - a detail was changed, all the documents are drafted anew; 'none' - nothing is changed yet.
+  /// [againWords] says it in a line. '' from a server that does not send it (then everything is drafted anew).
+  final String againKind, againWords;
 
   /// locked, none, start, working, firm, error or form.
   final String step, reason, message, error, bidFirm, ownFirm;
@@ -298,6 +352,7 @@ class NewBidFiles {
       mb = (j['mb'] as num?)?.toInt() ?? 10,
       pages = (j['pages'] as num?)?.toInt() ?? 100,
       letters = '${j['letters'] ?? ''}',
+      rule = '${j['rule'] ?? ''}',
       boxes = [for (final b in (j['boxes'] as List?) ?? const []) '$b'],
       slots = {
         for (final s in (j['slots'] as List?) ?? const [])
@@ -307,6 +362,10 @@ class NewBidFiles {
         for (final p in (j['papers'] as List?) ?? const []) NewBidPaper.fromJson(p as Map<String, dynamic>),
       ];
   final String mode, suggested, letters;
+
+  /// The line about the limit for one file, in the server's words: the portal's rule the files are made to fit
+  /// ("GeM takes PDF files up to 10 MB each. ..."), or that no limit is applied. '' from an older server.
+  final String rule;
   final int mb, pages;
   final List<String> boxes;
   final Map<String, String> slots;

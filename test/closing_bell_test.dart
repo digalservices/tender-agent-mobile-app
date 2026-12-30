@@ -117,6 +117,12 @@ void main() {
       expect(find.text('12'), findsOneWidget);
       await tester.tap(find.byKey(const Key('bell')));
       await tester.pumpAndSettle();
+      // (the line is under ten rows: the list builds it only once it is scrolled to)
+      await tester.scrollUntilVisible(
+        find.text('Showing 10 of 12'),
+        200,
+        scrollable: find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).last,
+      );
       expect(find.text('Showing 10 of 12'), findsOneWidget);
     });
 

@@ -134,7 +134,17 @@ class ChatSnapshot {
     required this.queued,
     required this.aiReady,
     required this.suggestions,
+    this.threads = const [],
+    this.again = const {},
   });
+
+  /// "Open the form again": {the place of bid documents: the place of the form they were drafted from}. Only a
+  /// tender's newest bid documents are in it. Empty from a server that does not send it yet.
+  final Map<int, int> again;
+
+  /// The thread of EVERY message of the chat, in its order (a tender's BID NO, 'search' or 'general'). Empty from a
+  /// server that does not send it yet: the chat is then shown as one list, as before.
+  final List<String> threads;
 
   final int epoch;
   final bool replace; // true: `messages` is the whole conversation; false: only the new ones
@@ -160,11 +170,37 @@ class ChatSnapshot {
     steps: [for (final s in (j['steps'] as List? ?? const [])) '$s'],
     queued: (j['queued'] as num?)?.toInt() ?? 0,
     aiReady: j['ai_ready'] != false,
+    threads: [for (final t in (j['threads'] as List? ?? const [])) '$t'],
+    again: {
+      for (final e in ((j['again'] as Map?) ?? const {}).entries)
+        if (int.tryParse('${e.key}') != null && e.value is num) int.parse('${e.key}'): (e.value as num).toInt(),
+    },
     suggestions: [
       for (final s in (j['suggestions'] as List? ?? const []))
         ChatSuggestion('${(s as Map)['label']}', '${s['prompt']}'),
     ],
   );
+}
+
+/// One row of "History": a tender worked on (or the general questions, or the searches).
+class ChatThreadRow {
+  ChatThreadRow.fromJson(Map<String, dynamic> j)
+    : label = '${j['label'] ?? ''}',
+      kind = '${j['kind'] ?? ''}',
+      title = '${j['title'] ?? ''}',
+      when = '${j['when'] ?? ''}',
+      did = [for (final d in (j['did'] as List? ?? const [])) '$d'];
+
+  /// The thread's name for the server: the tender's BID NO, 'search' or 'general'.
+  final String label;
+  final String kind; // 'tender' | 'general' | 'search'
+  final String title;
+
+  /// The day of the last work ('' for chats saved before the time was kept).
+  final String when;
+
+  /// What was made in it ("Bid documents", "Word file ready").
+  final List<String> did;
 }
 
 class ChatDownload {
@@ -178,8 +214,8 @@ class ChatDownload {
 /// The AI's bid-work buttons under a tender table (same three as the website).
 const bidJobs = [
   ('tech', 'Create technical bid checklist'),
-  ('price', 'Create price bid'),
   ('docs', 'Create bid documents'),
+  ('price', 'Create price bid'),
 ];
 
 /// Splits an answer into plain text and Markdown tables, so a wide table can scroll sideways on a phone.

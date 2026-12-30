@@ -182,13 +182,22 @@ class _BidReportViewState extends State<BidReportView> {
                 icon: const Icon(Icons.arrow_back, size: 18),
                 label: const TrText('Back'),
               ),
-            const Spacer(),
-            FilledButton.tonalIcon(
-              key: const ValueKey('check-another-top'),
-              onPressed: widget.onAgain,
-              icon: const Icon(Icons.restart_alt, size: 18),
-              label: const TrText('Check another bid'),
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+            // (28 Dec: the button takes the room that is left and is made smaller when that is not
+            // enough - beside "Back" the row overflowed by 80 px in the tests; unchanged where it fits)
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: FilledButton.tonalIcon(
+                    key: const ValueKey('check-another-top'),
+                    onPressed: widget.onAgain,
+                    icon: const Icon(Icons.restart_alt, size: 18),
+                    label: const TrText('Check another bid'),
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                  ),
+                ),
+              ),
             ),
           ],
         ),

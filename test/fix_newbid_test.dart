@@ -61,7 +61,7 @@ class NbApi extends ApiClient {
   }
 
   @override
-  Future<FixDownload> fixNewBidDownload() async {
+  Future<FixDownload> fixNewBidDownload({bool pdf = false}) async {
     calls.add('download');
     return FixDownload('Bid_Documents_T9.docx', Uint8List.fromList([1, 2, 3, 4]));
   }

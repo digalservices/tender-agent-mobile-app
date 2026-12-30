@@ -516,8 +516,10 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../models/tender.dart';
 import '../services/auth_service.dart';
 import '../services/chat_controller.dart';
+import '../services/company_service.dart';
 import '../services/tenders_controller.dart';
 import 'ai_analysis_screen.dart';
 import 'activity_screen.dart';
@@ -529,6 +531,7 @@ import 'saved_screen.dart';
 import 'settings_screen.dart';
 import 'tenders_screen.dart';
 import '../l10n/l10n.dart';
+import '../widgets/ai_busy.dart';
 import '../widgets/closing_bell.dart';
 import '../widgets/confirm_logout.dart';
 import '../widgets/sky_app_bar.dart';
@@ -551,15 +554,59 @@ class _HomeShellState extends State<HomeShell> {
 
   final _chat = ChatController();
 
+  /// The company's mobile number, for the "Log out?" question (it names the account: email and number). Read once;
+  /// '' until it has come, or when it cannot be read - the question then shows the email alone.
+  String _phone = '';
+
+  Future<void> _loadPhone() async {
+    try {
+      final company = await CompanyService().load(widget.user.uid);
+      if (mounted) setState(() => _phone = '${company['phone'] ?? ''}'.trim());
+    } catch (_) {
+      // (not known: nothing is shown for it)
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     // The bell needs the tender feed, whichever tab is open first (the tabs share this one load).
     if (_tenders.feed == null) _tenders.load();
+    _loadPhone();
+    _chat.addListener(_watchAi);
   }
+
+  // The AI works on the server, so the app is not switched off while it does (30 Dec): the user can open any page.
+  // What is kept here is only what the "AI Analysis" tab shows on its icon (widgets/ai_busy.dart).
+  bool _aiWasRunning = false;
+
+  /// The AI finished while the user was on another page: its answer has not been looked at yet.
+  bool _aiUnread = false;
+
+  void _watchAi() {
+    _aiUnread = answerWaits(
+      wasRunning: _aiWasRunning,
+      running: _chat.running,
+      onAiTab: _index == _aiTab,
+      unread: _aiUnread,
+    );
+    _aiWasRunning = _chat.running;
+  }
+
+  void _goTo(int i) => setState(() {
+    _index = i;
+    if (i == _aiTab) _aiUnread = false;
+  });
+
+  /// The AI is busy: said on the page the user is on. "View" opens the AI Analysis page.
+  void _sayBusy() => showAiBusy(context, () {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    _goTo(_aiTab);
+  });
 
   @override
   void dispose() {
+    _chat.removeListener(_watchAi);
     _chat.dispose();
     _tenders.dispose();
     super.dispose();
@@ -579,10 +626,39 @@ class _HomeShellState extends State<HomeShell> {
   static const _savedTab = 4;
 
   /// A Tender Agent quick action / question: queued for the AI Analysis chat, which opens.
-  void _ask(String question) => setState(() {
-    _tenders.pendingQuestion = question;
-    _index = _aiTab;
-  });
+  /// One AI job at a time: while the AI works, a new question is not sent - the user is told so, where they are.
+  void _ask(String question) {
+    if (_chat.running) return _sayBusy();
+    setState(() {
+      _tenders.pendingQuestion = question;
+      _index = _aiTab;
+      _aiUnread = false;
+    });
+  }
+
+  /// "Want to bid on this tender?" on the Dashboard: the tender is put into the AI Analysis chat (no AI is used),
+  /// ticked, and that page opens - what is needed, and the bid buttons.
+  Future<void> _bidOn(Tender t) async {
+    if (_chat.running) {
+      _sayBusy();
+      return;
+    }
+    final err = await _chat.pick(t.id);
+    if (!mounted) return;
+    if (err != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: TrText(err), backgroundColor: Colors.red.shade700),
+      );
+      return;
+    }
+    _goTo(_aiTab);
+  }
+
+  /// From a pushed screen (Comparisons, Agent Activity): the screen stays open when the AI is busy.
+  void _askFrom(BuildContext context, String question) {
+    if (_chat.running) return _sayBusy();
+    _backToTabs(context, () => _ask(question));
+  }
 
   void _openTenders(TenderFilter filter) => setState(() {
     _tenders.requestedFilter = filter;
@@ -600,12 +676,12 @@ class _HomeShellState extends State<HomeShell> {
       'settings' => _SettingsPage(user: widget.user, auth: widget.auth),
       'comparisons' => ComparisonsScreen(
         controller: _tenders,
-        onAsk: (q) => _backToTabs(context, () => _ask(q)),
+        onAsk: (q) => _askFrom(context, q),
         onBrowse: () =>
             _backToTabs(context, () => _openTenders(TenderFilter.all)),
       ),
       'activity' => ActivityScreen(
-        onAsk: (q) => _backToTabs(context, () => _ask(q)),
+        onAsk: (q) => _askFrom(context, q),
       ),
       _ => ReportsScreen(controller: _tenders),
     };
@@ -617,8 +693,9 @@ class _HomeShellState extends State<HomeShell> {
       user: widget.user,
       controller: _tenders,
       onOpenTenders: _openTenders,
-      onOpenSaved: () => setState(() => _index = _savedTab),
+      onOpenSaved: () => _goTo(_savedTab),
       onAsk: _ask,
+      onBid: _bidOn,
     ),
     1 => TendersScreen(controller: _tenders),
     2 => BidCheckScreen(
@@ -649,8 +726,12 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _scaffold(BuildContext context) {
     final title = _tabs[_index].$3;
-    // While the AI answers on the AI Analysis tab, the other tabs and menus are switched off, as on the website.
-    final locked = _index == _aiTab && _chat.running;
+    // (the tabs, the bell and the menus stay open while the AI works: it works on the server. 30 Dec)
+    final mark = aiMark(
+      running: _chat.running,
+      unread: _aiUnread,
+      onAiTab: _index == _aiTab,
+    );
     return Scaffold(
       appBar: SkyAppBar(
         title: TrText(title),
@@ -661,15 +742,14 @@ class _HomeShellState extends State<HomeShell> {
             loading: () => _tenders.loading,
             error: () => _tenders.error,
             onRetry: _tenders.load,
-            enabled: !locked,
             // A tender picked in the bell: analysed in the AI Analysis chat, like its "Analyze" button.
+            // (while the AI works it is not sent: the user is told so on the page they are on)
             onOpen: (t) =>
                 _ask(quickQuestion(quickActions['Analyze Eligibility']!, t)),
             onSeeAll: () => _openTenders(TenderFilter.closing),
           ),
           PopupMenuButton<String>(
             tooltip: tr('More'),
-            enabled: !locked,
             icon: const Icon(Icons.more_vert),
             onSelected: (v) => _open(context, v),
             color: const Color(0xFFE3EFFC), // light blue menu
@@ -721,22 +801,24 @@ class _HomeShellState extends State<HomeShell> {
           IconButton(
             tooltip: tr('Log out'),
             icon: const Icon(Icons.logout),
-            onPressed: locked
-                ? null
-                : () => confirmLogout(context, widget.auth.signOut),
+            onPressed: () => confirmLogout(
+              context,
+              widget.auth.signOut,
+              account: widget.user.email ?? widget.user.phoneNumber,
+              phone: _phone,
+            ),
           ),
         ],
       ),
       body: _body(title),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: _goTo,
         destinations: [
-          for (final t in _tabs)
+          for (final (i, t) in _tabs.indexed)
             NavigationDestination(
-              enabled: !locked,
-              icon: Icon(t.$1),
-              selectedIcon: Icon(t.$2),
+              icon: AiTabIcon(icon: t.$1, mark: i == _aiTab ? mark : AiMark.none),
+              selectedIcon: AiTabIcon(icon: t.$2, mark: i == _aiTab ? mark : AiMark.none),
               label: tr(t.$3),
             ),
         ],

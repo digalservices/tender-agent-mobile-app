@@ -25,7 +25,12 @@ String quickQuestion(String template, Tender t) =>
 String aboutQuestion(Tender t, String asked) =>
     'About the tender "${t.title}" (ID ${t.id}, ${t.department}): $asked';
 
-/// "Tender Agent": how the selected tender matches the company profile, with quick actions for the AI.
+/// "Tender Agent": how the shown tender matches the company profile, and one way on: "Want to bid on this tender?".
+///
+/// (30 Dec) It had six small buttons - Analyze Eligibility ... Calculate Bid Cost - under a tender the user had not
+/// picked; "Calculate Bid Cost" was read as "what a bid costs me". Now the panel says which tender it shows and why
+/// ([best]), and the one button opens AI Analysis with this tender chosen: what is needed, and the same buttons as
+/// under a list of tenders there.
 class TenderAgentPanel extends StatefulWidget {
   const TenderAgentPanel({
     super.key,
@@ -34,7 +39,15 @@ class TenderAgentPanel extends StatefulWidget {
     required this.onSave,
     required this.onRefresh,
     required this.onAsk,
+    this.onBid,
+    this.best = false,
   });
+
+  /// "Want to bid on this tender?" (hidden when null).
+  final void Function(Tender tender)? onBid;
+
+  /// No card was tapped: this is the best match of the list, shown by the app itself - and said so.
+  final bool best;
   final Tender tender;
   final bool saved;
   final VoidCallback onSave;
@@ -118,44 +131,15 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
             children: [
               const Icon(Icons.smart_toy, color: AppColors.blue),
               const SizedBox(width: 8),
-              // The title shrinks (with "...") before the row can overflow on a narrow phone.
+              // (the "Online" mark is gone: it squeezed the title to "Tender A..." and told the user nothing)
               Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: TrText(
-                        'Tender Agent',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.green.withAlpha(30),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: TrText(
-                          '● Online',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.green.shade700,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                child: TrText(
+                  'Tender Agent',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               IconButton(
@@ -186,10 +170,26 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
               color: const Color(0xFFEDEBFF),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const TrText(
-              "Here's how this tender matches your company profile. Use the actions below for a full AI check "
-              'against the tender documents.',
-              style: TextStyle(color: Color(0xFF3B2F8F)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TrText(
+                  widget.best ? 'Best match for your company' : 'The tender you chose',
+                  key: const ValueKey('panel-which'),
+                  style: const TextStyle(
+                    color: Color(0xFF3B2F8F),
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                TrText(
+                  widget.best
+                      ? 'You did not pick this one: the app shows the tender that fits your company profile best. '
+                            'Tap any tender above to see another one.'
+                      : "Here's how this tender matches your company profile.",
+                  style: const TextStyle(color: Color(0xFF3B2F8F)),
+                ),
+              ],
             ),
           ),
           _box(
@@ -418,11 +418,11 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(
                       children: [
+                        // (not tick boxes: they looked like something to tap, and nothing happened)
                         Icon(
-                          d.have
-                              ? Icons.check_box
-                              : Icons.check_box_outline_blank,
-                          color: d.have ? AppColors.blue : Colors.black38,
+                          d.have ? Icons.check_circle : Icons.remove_circle_outline,
+                          size: 20,
+                          color: d.have ? Colors.green.shade700 : Colors.black38,
                         ),
                         const SizedBox(width: 8),
                         Expanded(child: TrText(d.label)),
@@ -431,12 +431,29 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                   ),
                 const SizedBox(height: 4),
                 TrText(
-                  'Documents most tenders ask for · ticked = in your company profile',
+                  'Papers most tenders ask for. Green tick = in your company profile. Grey = not in your profile.',
                   style: text.bodySmall,
                 ),
               ],
             ),
           ),
+          if (widget.onBid != null) ...[
+            FilledButton.icon(
+              key: const ValueKey('want-to-bid'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+              onPressed: () => widget.onBid!(t),
+              icon: const Icon(Icons.gavel, size: 20),
+              label: const TrText('Want to bid on this tender?'),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 12),
+              child: TrText(
+                'Opens AI Analysis with this tender chosen: what you need, and the buttons to make the checklist, '
+                'the bid documents and the price bid. The AI starts only when you press one of them.',
+                style: text.bodySmall,
+              ),
+            ),
+          ],
           TextField(
             controller: _ask,
             textInputAction: TextInputAction.send,
@@ -448,21 +465,6 @@ class _TenderAgentPanelState extends State<TenderAgentPanel> {
                 onPressed: _send,
               ),
             ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final e in quickActions.entries)
-                ActionChip(
-                  label: TrText(e.key),
-                  avatar: e.key == 'Summarize'
-                      ? const Icon(Icons.article_outlined, size: 18)
-                      : null,
-                  onPressed: () => widget.onAsk(quickQuestion(e.value, t)),
-                ),
-            ],
           ),
         ],
       ),

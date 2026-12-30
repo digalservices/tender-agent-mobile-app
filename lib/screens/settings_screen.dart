@@ -93,7 +93,12 @@ class _SettingsBody extends StatelessWidget {
             title: TrText(user.email ?? ''),
             subtitle: const TrText('Signed in'),
             trailing: TextButton(
-              onPressed: () => confirmLogout(context, auth.signOut),
+              onPressed: () => confirmLogout(
+                context,
+                auth.signOut,
+                account: user.email ?? user.phoneNumber,
+                phone: '${company['phone'] ?? ''}',
+              ),
               child: const TrText('Log out'),
             ),
           ),

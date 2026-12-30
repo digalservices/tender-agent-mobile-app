@@ -9,6 +9,7 @@ import '../l10n/l10n.dart';
 import '../models/fix_flow.dart';
 import '../services/api_client.dart';
 import '../services/auth_service.dart';
+import '../services/paper_view.dart';
 import '../theme.dart';
 import '../widgets/sky_app_bar.dart';
 import 'fix_newbid_screen.dart';
@@ -41,8 +42,12 @@ Future<PickedPaper?> pickPaperFile() async {
 /// Fix issues, after payment: the server reads the bid and makes the form; here the bidder sees which papers are
 /// found, which are missing, and types the missing details. The progress is kept on the server, shared with the website.
 class FixFormScreen extends StatefulWidget {
-  const FixFormScreen({super.key, required this.api, this.pollEvery = const Duration(seconds: 2), this.pick = pickPaperFile, this.chat = false});
+  const FixFormScreen({super.key, required this.api, this.pollEvery = const Duration(seconds: 2), this.pick = pickPaperFile, this.view = viewSavedPaper, this.chat = false, this.again = false});
   final ApiClient api;
+
+  /// The chat's form, opened again under drafted bid documents ("Open the form again"): the sent form is shown, with
+  /// a note that the documents exist already, and its button creates them once more.
+  final bool again;
 
   /// The form of a "Create bid documents" message in the chat ([api] is then a [ChatFormApi]): the same form, but its
   /// button sends it for drafting and the page closes (popping `true`); nothing of "Fix issues" (Update my bid, Create new
@@ -50,6 +55,9 @@ class FixFormScreen extends StatefulWidget {
   final bool chat;
   final Duration pollEvery;
   final PaperPicker pick;
+
+  /// Opens a saved paper to look at ("View" beside a paper that has a file). Tests pass their own.
+  final PaperViewer view;
 
   @override
   State<FixFormScreen> createState() => _FixFormScreenState();
@@ -142,6 +150,9 @@ class _FixFormScreenState extends State<FixFormScreen> {
     }
     if (mounted) Navigator.of(context).pop();
   }
+
+  /// True on a sent form that was opened again and may be sent once more.
+  bool get _again => widget.chat && widget.again && _flow?.again == true;
 
   /// The chat's form: once it is sent the drafting runs in the chat, so this page closes (with `true`).
   void _sentBack() {
@@ -384,6 +395,26 @@ class _FixFormScreenState extends State<FixFormScreen> {
     if (doc != null) await _paperAction('Saving...', () => widget.api.fixPaperSaved(p.i, doc.id));
   }
 
+  /// "Use <file> anyway" (30 Dec, as on the website): the app kept this saved file out of the bid - its hint says why
+  /// - and the bidder overrules it in one tap. The file is looked up by its name in the saved documents.
+  Future<void> _useAside(FixPaper p) async {
+    List<SavedDoc> docs;
+    try {
+      docs = await widget.api.fixSaved();
+    } catch (e) {
+      if (mounted) setState(() => _error = _message(e));
+      return;
+    }
+    if (!mounted) return;
+    final want = p.asideFile.trim().toLowerCase();
+    final found = docs.where((d) => d.name.trim().toLowerCase() == want);
+    if (found.isEmpty) {
+      setState(() => _error = tr('{file} is no longer in your saved documents.', {'file': p.asideFile}));
+      return;
+    }
+    await _paperAction('Saving...', () => widget.api.fixPaperSaved(p.i, found.first.id));
+  }
+
   Future<void> _matrix(FixPaper p) async {
     final done = await showModalBottomSheet<FixFlow>(
       context: context,
@@ -415,19 +446,45 @@ class _FixFormScreenState extends State<FixFormScreen> {
 
   final _more = <int>{}; // found papers whose buttons were opened with "Change"
 
+  /// "View": the paper's saved file is opened in the phone's own viewer (29 Dec; the website shows it on the page).
+  Future<void> _viewPaper(FixPaper p) async {
+    setState(() {
+      _working = 'Opening the paper...';
+      _error = null;
+      _busy = true;
+    });
+    String? problem;
+    try {
+      problem = await widget.view(p.file);
+    } catch (e) {
+      problem = tr('Could not open the file: {e}', {'e': e});
+    }
+    if (!mounted) return;
+    setState(() {
+      _working = null;
+      _busy = false;
+      _error = problem;
+    });
+  }
+
+  /// The "View" button of a paper that has a saved file (none for a page of the bidder's own bid).
+  List<Widget> _viewAction(FixPaper p) => [
+    if (canViewPaper(p.file)) _action('View', ValueKey('paper-view-${p.i}'), () => _viewPaper(p)),
+  ];
+
   Widget _actions(FixPaper p) {
     if (p.state == 'made') return const SizedBox.shrink();
     if (p.state == 'found' && !p.picked && !_more.contains(p.i)) {
       // Found (in the bid or already a file): the buttons wait behind "Change", so they do not crowd the list.
       return Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Wrap(spacing: 8, children: [_action('Change', ValueKey('paper-more-${p.i}'), () => setState(() => _more.add(p.i)))]),
+        child: Wrap(spacing: 8, children: [..._viewAction(p), _action('Change', ValueKey('paper-more-${p.i}'), () => setState(() => _more.add(p.i)))]),
       );
     }
     if (p.picked) {
       return Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Wrap(spacing: 8, children: [_action('Change', ValueKey('paper-change-${p.i}'), () => _paperAction('Taking it back...', () => widget.api.fixPaperChange(p.i)))]),
+        child: Wrap(spacing: 8, children: [..._viewAction(p), _action('Change', ValueKey('paper-change-${p.i}'), () => _paperAction('Taking it back...', () => widget.api.fixPaperChange(p.i)))]),
       );
     }
     return Padding(
@@ -436,6 +493,14 @@ class _FixFormScreenState extends State<FixFormScreen> {
         spacing: 8,
         runSpacing: 4,
         children: [
+          ..._viewAction(p), // (a paper to check has a file: look at it before changing it)
+          if (p.asideFile.isNotEmpty && !p.na)
+            OutlinedButton.icon(
+              key: ValueKey('paper-use-aside-${p.i}'),
+              onPressed: _busy ? null : () => _useAside(p),
+              icon: const Icon(Icons.attach_file, size: 18),
+              label: Text(tr('Use {file} anyway', {'file': p.asideFile})),
+            ),
           _action('Upload new', ValueKey('paper-upload-${p.i}'), () => _upload(p)),
           _action('Choose from saved', ValueKey('paper-saved-${p.i}'), () => _chooseSaved(p)),
           if (p.matrix) _action('Create for me', ValueKey('paper-create-${p.i}'), () => _matrix(p)),
@@ -470,7 +535,18 @@ class _FixFormScreenState extends State<FixFormScreen> {
           ],
         ),
         if (p.file.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(p.file, style: const TextStyle(color: AppColors.muted, fontSize: 12.5))),
-        if (p.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(p.note, style: const TextStyle(color: Color(0xFFC2410C), fontSize: 12.5))),
+        if (p.todo.isNotEmpty) ...[
+          // a paper to check: what is wrong, then what to do (the website's two lines)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: TrText('Problem: {why}', args: {'why': p.problem.isNotEmpty ? p.problem : p.note}, key: ValueKey('paper-problem-${p.i}'), style: const TextStyle(color: Color(0xFFC2410C), fontSize: 12.5, fontWeight: FontWeight.w600)),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: TrText('What to do: {how}', args: {'how': tr(p.todo)}, key: ValueKey('paper-todo-${p.i}'), style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
+          ),
+        ] else if (p.note.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(top: 4), child: Text(p.note, style: const TextStyle(color: Color(0xFFC2410C), fontSize: 12.5))),
         if (p.state == 'made' && p.handNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(p.handNote, style: const TextStyle(color: AppColors.muted, fontSize: 12.5))),
         if (p.state == 'missing' && p.hint.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(p.hint, style: const TextStyle(color: AppColors.muted, fontSize: 12.5))),
         _actions(p),
@@ -777,8 +853,52 @@ class _FixFormScreenState extends State<FixFormScreen> {
     );
   }
 
+  /// "Your bid will hold": the whole bid as the form stands now, only for reading (the server makes the list).
+  Widget _holds(FixForm form) {
+    final h = form.holds;
+    if (h == null) return const SizedBox.shrink();
+    Color tone(String t) => t == 'red'
+        ? const Color(0xFFDC2626)
+        : t == 'ok'
+        ? const Color(0xFF15803D)
+        : const Color(0xFF111827);
+    return Container(
+      key: const ValueKey('fx-holds'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 18, bottom: 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        border: Border.all(color: const Color(0xFFD6DCE5)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TrText(h.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          if (h.count.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(h.count, style: const TextStyle(color: AppColors.muted, fontSize: 13))),
+          _note('Read this before you create. A paper shows here at once; a detail you typed shows after you press Save.'),
+          for (var n = 0; n < h.parts.length; n++) ...[
+            const SizedBox(height: 10),
+            Text(
+              h.parts[n].title,
+              key: ValueKey('fx-holds-part-$n'),
+              style: TextStyle(fontWeight: FontWeight.w700, color: tone(h.parts[n].tone)),
+            ),
+            for (final item in h.parts[n].items)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4),
+                child: Text('\u2022 $item', style: TextStyle(fontSize: 13.5, height: 1.35, color: tone(h.parts[n].tone))),
+              ),
+            if (h.parts[n].note.isNotEmpty) _note(h.parts[n].note),
+          ],
+          if (h.last.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(h.last, style: const TextStyle(fontWeight: FontWeight.w600))),
+        ],
+      ),
+    );
+  }
+
   Widget _form(FixForm form) {
-    if (widget.chat && _flow?.sent == true) {
+    if (widget.chat && _flow?.sent == true && !_again) {
       return _centre([
         const TrText('This form was sent. The bid documents are drafted in the chat.', key: ValueKey('fx-chat-sent')),
         TextButton(key: const ValueKey('fx-chat-back'), onPressed: () => Navigator.of(context).maybePop(), child: const TrText('Back to the chat')),
@@ -798,6 +918,14 @@ class _FixFormScreenState extends State<FixFormScreen> {
         if (form.tenderTitle.isNotEmpty) Text(form.tenderTitle, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         if (form.firm.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(form.firm, style: const TextStyle(color: AppColors.muted))),
         _changeFirm(),
+        if (_again)
+          Container(
+            key: const ValueKey('fx-again'),
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(10)),
+            child: TrText(_flow!.againWarning, style: const TextStyle(color: Color(0xFF92400E), fontSize: 13.5, height: 1.4)),
+          ),
         if (form.alert.isNotEmpty) _note(form.alert, color: const Color(0xFFC2410C), key: const ValueKey('fx-alert')),
         if (newBidNote.isNotEmpty) _note(newBidNote, color: const Color(0xFFC2410C), key: const ValueKey('fx-newbid-note')),
         const SizedBox(height: 10),
@@ -824,11 +952,20 @@ class _FixFormScreenState extends State<FixFormScreen> {
           Padding(padding: const EdgeInsets.only(bottom: 6, top: 4), child: Text(e.key, style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700))),
           for (final d in e.value) _detail(d),
         ],
+        _holds(form),
+        // opened again: what the button does follows what was changed - only papers: the letters are kept
+        if (_again && _flow!.againWords.isNotEmpty) _note(_flow!.againWords, key: const ValueKey('fx-again-words')),
         const SizedBox(height: 8),
         FilledButton(
           key: const ValueKey('fx-finish'),
           onPressed: _busy ? null : _finish,
-          child: TrText(widget.chat ? 'Create bid documents' : 'Save papers and details'),
+          child: TrText(
+            _again && (_flow!.againKind == 'papers' || _flow!.againKind == 'none')
+                ? 'Update the papers'
+                : widget.chat
+                ? 'Create bid documents'
+                : 'Save papers and details',
+          ),
         ),
         const SizedBox(height: 8),
         OutlinedButton(
